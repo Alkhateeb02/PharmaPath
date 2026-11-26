@@ -62,14 +62,22 @@ export default function DashboardHeader({ profile, onEditProfile }) {
           <PencilLine className="h-4 w-4 shrink-0 text-[#00a78e]" />
           <span className="truncate">{t('dashboard.actions.edit')}</span>
         </button>
-        <Link
-          href="/auth/login"
-          onClick={() => setUserRegistered(false)}
-          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[#dcefea] bg-white px-3.5 text-xs font-medium text-[#4f6f69] transition-colors hover:border-[#e36478] hover:bg-[#fde8eb]/40 hover:text-[#7a0012] dark:border-[#1e403a] dark:bg-[#0b1e1b] dark:text-[#8fb8b0] dark:hover:border-[#7a0012]/60 dark:hover:text-[#ff6b81] sm:px-4 sm:text-sm"
+        <button
+          type="button"
+          onClick={async () => {
+            try {
+              await fetch('/api/auth/logout', { method: 'POST' });
+            } catch (e) {
+              // Ignore network errors on logout
+            }
+            setUserRegistered(false);
+            window.location.href = '/auth/login';
+          }}
+          className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#dcefea] bg-white px-3.5 text-xs font-medium text-[#4f6f69] transition-colors hover:border-[#e36478] hover:bg-[#fde8eb]/40 hover:text-[#7a0012] dark:border-[#1e403a] dark:bg-[#0b1e1b] dark:text-[#8fb8b0] dark:hover:border-[#7a0012]/60 dark:hover:text-[#ff6b81] sm:px-4 sm:text-sm"
         >
           <LogOut className="h-4 w-4 shrink-0 rtl:-scale-x-100" />
           <span className="truncate">{t('dashboard.actions.logout')}</span>
-        </Link>
+        </button>
       </div>
     </div>
   );

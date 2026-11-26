@@ -29,27 +29,68 @@ export default function RegisterScreen() {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [city, setCity] = useState('amman');
   const [sector, setSector] = useState('community');
+  const [errorMsg, setErrorMsg] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!fullName.trim() || !email.trim() || !password.trim()) return;
-    setSubmitted(true);
+    setErrorMsg('');
+
+    if (!fullName.trim() || !email.trim() || !password.trim()) {
+      setErrorMsg('Please fill in all required fields.');
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      setErrorMsg(
+        t('authPages.passwordsDoNotMatch') || 'كلمتا المرور غير متطابقتين / Passwords do not match'
+      );
+      return;
+    }
+
     setLoading(true);
-    updateStoredProfile({
-      fullName,
-      email,
-      city,
-      sector,
-      role,
-    });
-    setUserRegistered(true);
-    setTimeout(() => {
-      router.push(role === 'coordinator' ? '/pharmacy-dashboard' : '/dashboard');
-    }, 500);
+
+    try {
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fullName,
+          email,
+          password,
+          confirmPassword,
+          accountType: role,
+          city,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.error || 'Registration failed');
+      }
+
+      setSubmitted(true);
+      updateStoredProfile({
+        fullName,
+        email,
+        city,
+        sector,
+        role,
+      });
+      setUserRegistered(true);
+
+      setTimeout(() => {
+        router.push(role === 'coordinator' ? '/pharmacy-dashboard' : '/dashboard');
+      }, 700);
+    } catch (err) {
+      setErrorMsg(err.message || 'Registration failed. Please check your inputs.');
+      setLoading(false);
+    }
   };
 
   return (
@@ -260,11 +301,28 @@ export default function RegisterScreen() {
                   onChange={(e) => setPassword(e.target.value)}
                 />
 
+                {/* Confirm Password Field */}
+                <InputField
+                  id="register-confirm-password"
+                  type="password"
+                  label={t('authPages.confirmPasswordLabel') || 'تأكيد كلمة المرور / Confirm Password'}
+                  required
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                />
+
+                {/* Error Notice */}
+                {errorMsg && (
+                  <div className="rounded-xl bg-[#fde8eb] dark:bg-[#3d0009]/50 border border-[#f3b8c1] dark:border-[#7a0012] p-3 text-xs font-semibold text-[#a70019] dark:text-[#ff6b81]">
+                    {errorMsg}
+                  </div>
+                )}
+
                 {/* Feedback Notice Section */}
                 {submitted && (
                   <div className="rounded-xl bg-[#ccede8]/40 dark:bg-[#061a16] border border-[#99dcd2] dark:border-[#1e403a] p-3 flex items-center gap-2 text-xs font-medium text-[#004339] dark:text-[#99dcd2]">
                     <CheckCircle2 className="w-4 h-4 text-[#00a78e] shrink-0" />
-                    <span>تم إنشاء الحساب بنجاح! جاري التوجيه إلى لوحة الطالب...</span>
+                    <span>تم إنشاء الحساب بنجاح! جاري التوجيه...</span>
                   </div>
                 )}
 

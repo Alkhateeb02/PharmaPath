@@ -39,7 +39,14 @@ export default function OpportunityDetailScreen({ params }) {
     if (!opp?.id) return false;
     return getStoredBookings().some((b) => b.opportunityId === opp.id);
   });
-  const [showModal, setShowModal] = useState(false);
+  const [showApplyModal, setShowApplyModal] = useState(false);
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [university, setUniversity] = useState('University of Jordan');
+  const [academicYear, setAcademicYear] = useState('4th Year');
+  const [phone, setPhone] = useState('0791234567');
+  const [studentNote, setStudentNote] = useState('');
+  const [bookingLoading, setBookingLoading] = useState(false);
+  const [bookingError, setBookingError] = useState('');
 
   if (!opp) {
     return (
@@ -50,10 +57,51 @@ export default function OpportunityDetailScreen({ params }) {
     );
   }
 
-  const handleBook = () => {
-    saveBooking(opp);
-    setIsBooked(true);
-    setShowModal(true);
+  const handleOpenBookingModal = () => {
+    setBookingError('');
+    setShowApplyModal(true);
+  };
+
+  const handleSubmitBooking = async (e) => {
+    e.preventDefault();
+    setBookingError('');
+
+    if (!university.trim() || !academicYear.trim() || !phone.trim() || !studentNote.trim()) {
+      setBookingError('Please fill in all application fields.');
+      return;
+    }
+
+    setBookingLoading(true);
+
+    try {
+      // 1. Submit to backend API
+      const res = await fetch('/api/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          opportunityId: opp.id,
+          studentUniversity: university,
+          studentAcademicYear: academicYear,
+          studentPhone: phone,
+          studentNote: studentNote,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to submit application');
+      }
+
+      // 2. Sync to local state
+      saveBooking(opp);
+      setIsBooked(true);
+      setShowApplyModal(false);
+      setShowSuccessModal(true);
+    } catch (err) {
+      setBookingError(err.message || 'Could not submit application. Please check your login status.');
+    } finally {
+      setBookingLoading(false);
+    }
   };
 
   const city = getCityById(opp.city);
@@ -250,7 +298,7 @@ export default function OpportunityDetailScreen({ params }) {
                 ) : (
                   <button
                     type="button"
-                    onClick={handleBook}
+                    onClick={handleOpenBookingModal}
                     className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#00a78e] hover:bg-[#008672] text-white py-3 px-4 text-xs sm:text-sm font-bold transition-all shadow-xs cursor-pointer active:scale-[0.99]"
                   >
                     <CalendarCheck className="w-4 h-4" />
@@ -300,13 +348,129 @@ export default function OpportunityDetailScreen({ params }) {
         </div>
       )}
 
-      {/* Booking Confirmation Modal */}
-      {showModal && (
+      {/* Application Form Modal */}
+      {showApplyModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs transition-opacity animate-fade-in">
           <div className="relative w-full max-w-lg rounded-3xl bg-white dark:bg-[#0b1e1b] border border-[#dcefea] dark:border-[#1e403a] p-6 sm:p-8 shadow-xl">
             <button
               type="button"
-              onClick={() => setShowModal(false)}
+              onClick={() => setShowApplyModal(false)}
+              className="absolute top-5 end-5 p-2 rounded-xl text-[#4f6f69] dark:text-[#8fb8b0] hover:bg-[#eef8f6] dark:hover:bg-[#0d231f] transition-colors cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-12 h-12 rounded-2xl bg-[#eef8f6] dark:bg-[#10291f] border border-[#cdebe5] dark:border-[#1e403a] text-[#00a78e] flex items-center justify-center shrink-0">
+                <CalendarCheck className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="font-display text-lg sm:text-xl font-bold text-[#00211c] dark:text-white">
+                  تقديم طلب تدريب صيدلاني
+                </h3>
+                <p className="text-xs text-[#007a68] dark:text-[#5fd3bf] font-medium">
+                  {pick(opp.title)} — {pick(opp.organization)}
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={handleSubmitBooking} className="space-y-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="block">
+                  <span className="block text-xs font-semibold text-[#004339] dark:text-[#ccede8] mb-1">
+                    الجامعة / University *
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    value={university}
+                    onChange={(e) => setUniversity(e.target.value)}
+                    className="w-full rounded-xl border border-[#99dcd2] dark:border-[#1e403a] bg-[#ccede8]/20 dark:bg-[#061a16] px-3.5 py-2 text-xs sm:text-sm text-[#00211c] dark:text-white focus:outline-none focus:border-[#00a78e]"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="block text-xs font-semibold text-[#004339] dark:text-[#ccede8] mb-1">
+                    السنة الدراسية / Academic Year *
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    value={academicYear}
+                    onChange={(e) => setAcademicYear(e.target.value)}
+                    className="w-full rounded-xl border border-[#99dcd2] dark:border-[#1e403a] bg-[#ccede8]/20 dark:bg-[#061a16] px-3.5 py-2 text-xs sm:text-sm text-[#00211c] dark:text-white focus:outline-none focus:border-[#00a78e]"
+                  />
+                </label>
+              </div>
+
+              <label className="block">
+                <span className="block text-xs font-semibold text-[#004339] dark:text-[#ccede8] mb-1">
+                  رقم الهاتف للتواصل / Contact Phone *
+                </span>
+                <input
+                  type="tel"
+                  required
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  className="w-full rounded-xl border border-[#99dcd2] dark:border-[#1e403a] bg-[#ccede8]/20 dark:bg-[#061a16] px-3.5 py-2 text-xs sm:text-sm text-[#00211c] dark:text-white focus:outline-none focus:border-[#00a78e]"
+                />
+              </label>
+
+              <label className="block">
+                <span className="block text-xs font-semibold text-[#004339] dark:text-[#ccede8] mb-1">
+                  رسالة / أهداف التدريب والتأكيد على كتاب الكلية *
+                </span>
+                <textarea
+                  required
+                  rows={3}
+                  value={studentNote}
+                  placeholder="مثال: طالب صيدلة سنة رابعة، أود التدريب في صيدلتكم ومرفق كتاب التدريب من الكلية..."
+                  onChange={(e) => setStudentNote(e.target.value)}
+                  className="w-full rounded-xl border border-[#99dcd2] dark:border-[#1e403a] bg-[#ccede8]/20 dark:bg-[#061a16] px-3.5 py-2 text-xs sm:text-sm text-[#00211c] dark:text-white focus:outline-none focus:border-[#00a78e]"
+                />
+              </label>
+
+              {bookingError && (
+                <div className="rounded-xl bg-[#fde8eb] dark:bg-[#3d0009]/50 border border-[#f3b8c1] dark:border-[#7a0012] p-2.5 text-xs font-semibold text-[#a70019] dark:text-[#ff6b81]">
+                  {bookingError}
+                </div>
+              )}
+
+              <div className="pt-2 flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setShowApplyModal(false)}
+                  className="px-4 py-2.5 rounded-xl border border-[#dcefea] dark:border-[#1e403a] text-xs font-bold text-[#004339] dark:text-[#ccede8] hover:bg-[#eef8f6] dark:hover:bg-[#132b26] cursor-pointer"
+                >
+                  إلغاء / Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={bookingLoading}
+                  className="px-5 py-2.5 rounded-xl bg-[#00a78e] hover:bg-[#008672] text-white text-xs font-bold transition-all shadow-xs disabled:opacity-70 cursor-pointer flex items-center gap-2"
+                >
+                  {bookingLoading ? (
+                    <>
+                      <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      <span>جاري الإرسال...</span>
+                    </>
+                  ) : (
+                    <span>تأكيد وإرسال الطلب</span>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Booking Confirmation Modal */}
+      {showSuccessModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs transition-opacity animate-fade-in">
+          <div className="relative w-full max-w-lg rounded-3xl bg-white dark:bg-[#0b1e1b] border border-[#dcefea] dark:border-[#1e403a] p-6 sm:p-8 shadow-xl">
+            <button
+              type="button"
+              onClick={() => setShowSuccessModal(false)}
               className="absolute top-5 end-5 p-2 rounded-xl text-[#4f6f69] dark:text-[#8fb8b0] hover:bg-[#eef8f6] dark:hover:bg-[#0d231f] transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
@@ -370,7 +534,7 @@ export default function OpportunityDetailScreen({ params }) {
               )}
               <button
                 type="button"
-                onClick={() => setShowModal(false)}
+                onClick={() => setShowSuccessModal(false)}
                 className="w-full py-3 px-4 rounded-xl border border-[#dcefea] dark:border-[#1e403a] bg-[#f8fcfb] dark:bg-[#0d231f] text-[#004339] dark:text-[#ccede8] hover:bg-[#eef8f6] dark:hover:bg-[#132b26] text-xs sm:text-sm font-bold transition-colors cursor-pointer"
               >
                 {t('opportunityDetail.closeModal')}
