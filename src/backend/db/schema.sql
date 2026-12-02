@@ -61,6 +61,8 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash VARCHAR(255) NOT NULL,
   full_name VARCHAR(100) NOT NULL,
   account_type account_type_enum NOT NULL,
+  city VARCHAR(60),
+  preferred_sector sector_enum,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -251,3 +253,83 @@ USING (status = 'active');
 CREATE POLICY "Student read own applications"
 ON applications FOR SELECT
 USING (auth.uid() = student_id);
+
+CREATE POLICY "Coordinator read applications for their opportunities"
+ON applications FOR SELECT
+USING (
+  EXISTS (
+    SELECT 1 FROM training_opportunities o
+    WHERE o.id = applications.opportunity_id
+    AND o.coordinator_id = auth.uid()
+  )
+);
+
+-- Users can update their own profile (only allowed fields)
+CREATE POLICY "Student update own profile"
+ON users FOR UPDATE
+USING (auth.uid() = id)
+WITH CHECK (auth.uid() = id);
+
+-- Users can insert their own record during registration
+CREATE POLICY "Allow user insert during registration"
+ON users FOR INSERT
+USING (true);
+
+-- Coordinator can update their own pharmacy
+CREATE POLICY "Coordinator update own pharmacy"
+ON pharmacy_details FOR UPDATE
+USING (auth.uid() = coordinator_id)
+WITH CHECK (auth.uid() = coordinator_id);
+
+-- Coordinator can insert their own pharmacy record
+CREATE POLICY "Coordinator insert own pharmacy"
+ON pharmacy_details FOR INSERT
+USING (auth.uid() = coordinator_id);
+
+-- Coordinator can read their own pharmacy
+CREATE POLICY "Coordinator read own pharmacy"
+ON pharmacy_details FOR SELECT
+USING (auth.uid() = coordinator_id);
+
+-- Anyone can read active opportunities (public display)
+CREATE POLICY "Public read active opportunities"
+ON training_opportunities FOR SELECT
+USING (status = 'active');
+
+-- Coordinator can create opportunities for their pharmacy
+CREATE POLICY "Coordinator create own opportunities"
+ON training_opportunities FOR INSERT
+USING (auth.uid() = coordinator_id);
+
+-- Coordinator can update their own opportunities
+CREATE POLICY "Coordinator update own opportunities"
+ON training_opportunities FOR UPDATE
+USING (auth.uid() = coordinator_id)
+WITH CHECK (auth.uid() = coordinator_id);
+
+-- Coordinator can soft-delete their own opportunities
+CREATE POLICY "Coordinator soft-delete own opportunities"
+ON training_opportunities FOR DELETE
+USING (auth.uid() = coordinator_id);
+
+-- Student can update their own application (withdraw only)
+CREATE POLICY "Student update own application"
+ON applications FOR UPDATE
+USING (auth.uid() = student_id)
+WITH CHECK (
+  auth.uid() = student_id AND
+  status IN ('pending')  -- Only pending applications can be updated
+);
+
+-- Public can search opportunities
+CREATE POLICY "Public search opportunities"
+ON training_opportunities FOR SELECT
+USING (
+  status = 'active' OR
+  coordinator_id = auth.uid()
+);
+
+-- Anyone can read pharmacy info (public listing)
+CREATE POLICY "Public read pharmacies"
+ON pharmacy_details FOR SELECT
+USING (true);

@@ -1,0 +1,29 @@
+# PharmaPath - Pharmacy Training Platform
+# Docker Compose configuration
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: pharmapath-app
+    ports:
+      - "3000:3000"
+    environment:
+      # Required for development mode (hot reload)
+      - NODE_ENV=development
+      - NODE_OPTIONS=--no-warnings
+      - NEXT_TELEMETRY_DISABLED=1
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /app/.next
+    # For production use, comment out volumes and use:
+    # environment:
+    #   - DATABASE_URL=${DATABASE_URL}
+    #   - NEXT_PUBLIC_SUPABASE_URL=${NEXT_PUBLIC_SUPABASE_URL}
+    #   - NEXT_PUBLIC_SUPABASE_ANON_KEY=${NEXT_PUBLIC_SUPABASE_ANON_KEY}
+    #   - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY}
+    #   - JWT_SECRET=${JWT_SECRET}
+    #   - GEMINI_API_KEY=${GEMINI_API_KEY}
+    restart: unless-stopped

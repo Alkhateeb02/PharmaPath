@@ -188,8 +188,8 @@ describe('PharmaPath Backend Suite', () => {
       });
     });
 
-    it('allows student to apply to multiple opportunities concurrently in pending state', () => {
-      const app1 = applicationService.apply('student-1', {
+    it('allows student to apply to multiple opportunities concurrently in pending state', async () => {
+      const app1 = await applicationService.apply('student-1', {
         opportunityId: opp1.id,
         studentUniversity: 'University of Jordan',
         studentAcademicYear: '4th Year',
@@ -197,7 +197,7 @@ describe('PharmaPath Backend Suite', () => {
         studentNote: 'Interested in patient care',
       });
 
-      const app2 = applicationService.apply('student-1', {
+      const app2 = await applicationService.apply('student-1', {
         opportunityId: opp2.id,
         studentUniversity: 'University of Jordan',
         studentAcademicYear: '4th Year',
@@ -209,8 +209,8 @@ describe('PharmaPath Backend Suite', () => {
       expect(app2.status).toBe('pending');
     });
 
-    it('automatically cancels other pending applications when one is accepted and decrements seats', () => {
-      const app1 = applicationService.apply('student-1', {
+    it('automatically cancels other pending applications when one is accepted and decrements seats', async () => {
+      const app1 = await applicationService.apply('student-1', {
         opportunityId: opp1.id,
         studentUniversity: 'University of Jordan',
         studentAcademicYear: '4th Year',
@@ -218,7 +218,7 @@ describe('PharmaPath Backend Suite', () => {
         studentNote: 'Interested in patient care',
       });
 
-      const app2 = applicationService.apply('student-1', {
+      const app2 = await applicationService.apply('student-1', {
         opportunityId: opp2.id,
         studentUniversity: 'University of Jordan',
         studentAcademicYear: '4th Year',
@@ -227,13 +227,13 @@ describe('PharmaPath Backend Suite', () => {
       });
 
       // Coordinator accepts app1
-      const decided = applicationService.decide(app1.id, 'coord-1', {
+      const decided = await applicationService.decide(app1.id, 'coord-1', {
         decision: 'accepted',
         decisionNote: 'Welcome aboard',
       });
 
       expect(decided.status).toBe('accepted');
-      expect(opportunityService.getById(opp1.id)?.availableSeats).toBe(1); // 2 -> 1
+      expect((await opportunityService.getById(opp1.id))?.availableSeats).toBe(1); // 2 -> 1
 
       // Verify app2 was automatically canceled
       const studentApps = applicationService.listByStudent('student-1');
@@ -241,8 +241,8 @@ describe('PharmaPath Backend Suite', () => {
       expect(foundApp2?.status).toBe('canceled');
     });
 
-    it('allows withdrawal only on pending applications', () => {
-      const app1 = applicationService.apply('student-1', {
+    it('allows withdrawal only on pending applications', async () => {
+      const app1 = await applicationService.apply('student-1', {
         opportunityId: opp1.id,
         studentUniversity: 'University of Jordan',
         studentAcademicYear: '4th Year',
@@ -250,11 +250,11 @@ describe('PharmaPath Backend Suite', () => {
         studentNote: 'Interested in patient care',
       });
 
-      const withdrawn = applicationService.withdraw(app1.id, 'student-1');
+      const withdrawn = await applicationService.withdraw(app1.id, 'student-1');
       expect(withdrawn.status).toBe('withdrawn');
 
       // Cannot withdraw again
-      expect(() => applicationService.withdraw(app1.id, 'student-1')).toThrow(
+      await expect(applicationService.withdraw(app1.id, 'student-1')).rejects.toThrow(
         /Only pending applications/
       );
     });

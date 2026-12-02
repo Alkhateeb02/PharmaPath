@@ -3,6 +3,7 @@ import {
   verifyRefreshToken,
   signToken,
   getAuthCookieOptions,
+  isRefreshTokenRevoked,
   JWTPayload,
 } from '@/backend/security/jwt';
 import { errorResponse, successResponse } from '@/backend/apiHelpers';
@@ -15,6 +16,11 @@ export async function POST(req: NextRequest) {
 
   try {
     const payload = verifyRefreshToken(refreshCookie.value);
+
+    // Check if token has been revoked
+    if (payload.jti && isRefreshTokenRevoked(payload.jti)) {
+      return errorResponse('Token has been revoked. Please log in again.', 401);
+    }
 
     // Issue a brand-new 2-hour access token
     const newClaims: JWTPayload = {

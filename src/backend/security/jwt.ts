@@ -4,15 +4,46 @@ const JWT_SECRET = process.env.JWT_SECRET || 'pharmapath-dev-jwt-secret-replace-
 const REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || `${JWT_SECRET}_refresh_salt`;
 
 // 2 hours access token lifetime (7200 seconds)
-export const ACCESS_TOKEN_MAX_AGE = 2 * 60 * 60; 
+export const ACCESS_TOKEN_MAX_AGE = 2 * 60 * 60;
 
 // 30 days refresh token lifetime
-export const REFRESH_TOKEN_MAX_AGE = 30 * 24 * 60 * 60; 
+export const REFRESH_TOKEN_MAX_AGE = 30 * 24 * 60 * 60;
 
 export interface JWTPayload {
   userId: string;
   email: string;
   role: 'student' | 'coordinator' | 'admin';
+  jti?: string; // JWT ID for token tracking
+}
+
+// Refresh token blacklist for immediate revocation
+// In production, this should use Redis or database
+const refreshTokenBlacklist = new Set<string>();
+
+/**
+ * Revokes a refresh token for immediate invalidation
+ */
+export function revokeRefreshToken(tokenId: string): void {
+  refreshTokenBlacklist.add(tokenId);
+
+  // Auto-expire entries after refresh token lifetime
+  setTimeout(() => {
+    refreshTokenBlacklist.delete(tokenId);
+  }, REFRESH_TOKEN_MAX_AGE * 1000);
+}
+
+/**
+ * Checks if a refresh token has been revoked
+ */
+export function isRefreshTokenRevoked(tokenId: string): boolean {
+  return refreshTokenBlacklist.has(tokenId);
+}
+
+/**
+ * Clears all revoked refresh tokens (for testing/maintenance)
+ */
+export function clearRevokedTokens(): void {
+  refreshTokenBlacklist.clear();
 }
 
 /**
@@ -26,9 +57,11 @@ export function signToken(payload: JWTPayload): string {
 
 /**
  * Generates a Refresh Token with 30 days expiration.
+ * Includes a unique JWT ID (jti) for token tracking and revocation.
  */
 export function signRefreshToken(payload: JWTPayload): string {
-  return jwt.sign(payload, REFRESH_SECRET, {
+  const jti = crypto.randomUUID();
+  return jwt.sign({ ...payload, jti }, REFRESH_SECRET, {
     expiresIn: REFRESH_TOKEN_MAX_AGE,
   });
 }

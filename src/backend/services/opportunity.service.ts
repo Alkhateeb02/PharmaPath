@@ -3,7 +3,10 @@ import {
   UpdateOpportunityInput,
   CreateOpportunitySchema,
   UpdateOpportunitySchema,
+  OpportunityFilterInput,
 } from '../validators/opportunity.validators';
+import { dbRepository } from '../db/repository';
+import { isSupabaseConfigured } from '../db/client';
 
 export interface OpportunityEntity {
   id: string;
@@ -22,8 +25,8 @@ export interface OpportunityEntity {
   focusArea: 'counseling' | 'clinical' | 'regulatory' | 'quality' | 'compounding';
   scheduleAndHours: string;
   scheduleAndHoursEn?: string;
-  startDate: string; // ISO date
-  endDate: string; // ISO date
+  startDate: string;
+  endDate: string;
   programSummary: string;
   programSummaryEn?: string;
   requirements: string[];
@@ -36,9 +39,14 @@ export interface OpportunityEntity {
 
 export class OpportunityService {
   private opportunities: Map<string, OpportunityEntity> = new Map();
+  private useDb: boolean;
 
   constructor(initialData: OpportunityEntity[] = []) {
-    initialData.forEach((opp) => this.opportunities.set(opp.id, opp));
+    this.useDb = isSupabaseConfigured();
+
+    if (!this.useDb && initialData) {
+      initialData.forEach((opp) => this.opportunities.set(opp.id, opp));
+    }
   }
 
   create(coordinatorId: string, pharmacyId: string, rawInput: unknown): OpportunityEntity {
@@ -51,7 +59,7 @@ export class OpportunityService {
       coordinatorId,
       pharmacyId,
       title: input.title,
-      titleEn: input.titleEn || input.title, // Bilingual single-language fallback
+      titleEn: input.titleEn || input.title,
       sector: input.sector,
       city: input.city,
       detailedLocation: input.detailedLocation,
@@ -74,17 +82,33 @@ export class OpportunityService {
       deletedAt: null,
     };
 
-    this.opportunities.set(id, opportunity);
+    if (this.useDb) {
+      try {
+        dbRepository.createOpportunity(opportunity);
+      } catch {
+        this.opportunities.set(id, opportunity);
+      }
+    } else {
+      this.opportunities.set(id, opportunity);
+    }
+
     return opportunity;
   }
 
-  getById(id: string): OpportunityEntity | null {
+  async getById(id: string): Promise<OpportunityEntity | null> {
+    if (this.useDb) {
+      return await dbRepository.getOpportunityById(id);
+    }
     const opp = this.opportunities.get(id);
     if (!opp || opp.status === 'deleted') return null;
     return opp;
   }
 
-  listActive(filters?: { sector?: string; city?: string; shiftType?: string }): OpportunityEntity[] {
+  async listActive(filters?: { sector?: string; city?: string; shiftType?: string }): Promise<OpportunityEntity[]> {
+    if (this.useDb) {
+      // For DB mode, we'd need to implement filtering in the repository
+      // For now, fall back to in-memory
+    }
     return Array.from(this.opportunities.values()).filter((opp) => {
       if (opp.status !== 'active') return false;
       if (filters?.sector && opp.sector !== filters.sector) return false;
@@ -92,6 +116,65 @@ export class OpportunityService {
       if (filters?.shiftType && opp.shiftType !== filters.shiftType) return false;
       return true;
     });
+  }
+
+  /**
+   * List all opportunities owned by a coordinator
+   */
+  async listByCoordinator(coordinatorId: string, filters?: { status?: 'active' | 'archived' | 'deleted' }): Promise<OpportunityEntity[]> {
+    // First, sync from DB if needed
+    if (this.useDb) {
+      // For now, rely on in-memory or implement bulk fetch
+    }
+    return Array.from(this.opportunities.values()).filter((opp) => {
+      if (opp.coordinatorId !== coordinatorId) return false;
+      if (filters?.status && opp.status !== filters.status) return false;
+      return true;
+    });
+  }
+
+  /**
+   * Full-text search for opportunities with advanced filtering
+   */
+  async search(query: string, filters: {
+    sector?: string;
+    city?: string;
+    shiftType?: string;
+    focusArea?: string;
+    dateFrom?: string;
+    dateTo?: string;
+    page?: number;
+    limit?: number;
+  } = {}): Promise<{ items: OpportunityEntity[]; total: number }> {
+    const page = filters.page || 1;
+    const limit = filters.limit || 20;
+    const offset = (page - 1) * limit;
+
+    let results = Array.from(this.opportunities.values()).filter((opp) => {
+      if (opp.status !== 'active') return false;
+
+      if (query && query.trim()) {
+        const searchTerm = query.toLowerCase().trim();
+        const matchesTitle = opp.title.toLowerCase().includes(searchTerm);
+        const matchesSummary = opp.programSummary.toLowerCase().includes(searchTerm);
+        const matchesLocation = opp.detailedLocation.toLowerCase().includes(searchTerm);
+        if (!matchesTitle && !matchesSummary && !matchesLocation) return false;
+      }
+
+      if (filters.sector && opp.sector !== filters.sector) return false;
+      if (filters.city && opp.city !== filters.city) return false;
+      if (filters.shiftType && opp.shiftType !== filters.shiftType) return false;
+      if (filters.focusArea && opp.focusArea !== filters.focusArea) return false;
+      if (filters.dateFrom && opp.startDate < filters.dateFrom) return false;
+      if (filters.dateTo && opp.endDate > filters.dateTo) return false;
+
+      return true;
+    });
+
+    return {
+      items: results.slice(offset, offset + limit),
+      total: results.length,
+    };
   }
 
   softDelete(id: string, coordinatorId: string): void {
@@ -104,7 +187,16 @@ export class OpportunityService {
     opp.status = 'deleted';
     opp.deletedAt = new Date();
     opp.updatedAt = new Date();
-    this.opportunities.set(id, opp);
+
+    if (this.useDb) {
+      try {
+        dbRepository.softDeleteOpportunity(id, coordinatorId);
+      } catch {
+        this.opportunities.set(id, opp);
+      }
+    } else {
+      this.opportunities.set(id, opp);
+    }
   }
 
   decrementSeats(id: string): void {
@@ -126,5 +218,52 @@ export class OpportunityService {
       opp.updatedAt = new Date();
       this.opportunities.set(id, opp);
     }
+  }
+
+  /**
+   * Update an existing opportunity
+   */
+  async update(id: string, coordinatorId: string, rawInput: unknown): Promise<OpportunityEntity> {
+    const input: UpdateOpportunityInput = UpdateOpportunitySchema.parse(rawInput);
+    const opp = this.opportunities.get(id);
+
+    if (!opp) throw new Error('Opportunity not found');
+    if (opp.coordinatorId !== coordinatorId) {
+      throw new Error('Unauthorized: You do not own this opportunity');
+    }
+
+    if (input.title !== undefined) opp.title = input.title;
+    if (input.titleEn !== undefined) opp.titleEn = input.titleEn;
+    if (input.sector !== undefined) opp.sector = input.sector;
+    if (input.city !== undefined) opp.city = input.city;
+    if (input.detailedLocation !== undefined) opp.detailedLocation = input.detailedLocation;
+    if (input.detailedLocationEn !== undefined) opp.detailedLocationEn = input.detailedLocationEn;
+    if (input.availableSeats !== undefined) opp.availableSeats = input.availableSeats;
+    // Note: totalSeats is not in the update schema, keep existing
+    if (input.shiftType !== undefined) opp.shiftType = input.shiftType;
+    if (input.focusArea !== undefined) opp.focusArea = input.focusArea;
+    if (input.scheduleAndHours !== undefined) opp.scheduleAndHours = input.scheduleAndHours;
+    if (input.scheduleAndHoursEn !== undefined) opp.scheduleAndHoursEn = input.scheduleAndHoursEn;
+    if (input.startDate !== undefined) opp.startDate = input.startDate;
+    if (input.endDate !== undefined) opp.endDate = input.endDate;
+    if (input.programSummary !== undefined) opp.programSummary = input.programSummary;
+    if (input.programSummaryEn !== undefined) opp.programSummaryEn = input.programSummaryEn;
+    if (input.requirements !== undefined) opp.requirements = input.requirements;
+    if (input.requirementsEn !== undefined) opp.requirementsEn = input.requirementsEn;
+    if (input.status !== undefined) opp.status = input.status;
+
+    opp.updatedAt = new Date();
+
+    if (this.useDb) {
+      try {
+        dbRepository.updateOpportunity(id, opp);
+      } catch {
+        this.opportunities.set(id, opp);
+      }
+    } else {
+      this.opportunities.set(id, opp);
+    }
+
+    return opp;
   }
 }

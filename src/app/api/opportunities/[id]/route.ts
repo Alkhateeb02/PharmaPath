@@ -11,6 +11,26 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   return successResponse({ opportunity: opp });
 }
 
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const auth = getAuthenticatedUser(req);
+  if (!auth) {
+    return errorResponse('Authentication required', 401);
+  }
+
+  if (auth.user.role !== 'coordinator') {
+    return errorResponse('Forbidden: Only coordinators can update training offers', 403);
+  }
+
+  const { id } = await params;
+  try {
+    const body = await req.json();
+    const updated = await opportunityService.update(id, auth.user.userId, body);
+    return successResponse({ opportunity: updated }, 200, auth.renewedToken);
+  } catch (err: any) {
+    return errorResponse(err.message || 'Failed to update opportunity', 400, err.errors);
+  }
+}
+
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const auth = getAuthenticatedUser(req);
   if (!auth) {

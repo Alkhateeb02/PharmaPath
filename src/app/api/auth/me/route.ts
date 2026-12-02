@@ -8,7 +8,7 @@ export async function GET(req: NextRequest) {
     return errorResponse('Unauthorized', 401);
   }
 
-  const user = authService.getUserById(auth.user.userId);
+  const user = await authService.getUserById(auth.user.userId);
   if (!user) {
     return errorResponse('User not found', 404);
   }
@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
   const { passwordHash: _, ...safeUser } = user;
   const pharmacy =
     user.accountType === 'coordinator'
-      ? authService.getPharmacyByCoordinatorId(user.id)
+      ? await authService.getPharmacyByCoordinatorId(user.id)
       : null;
 
   return successResponse({ user: safeUser, pharmacy }, 200, auth.renewedToken);

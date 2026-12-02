@@ -28,7 +28,7 @@ export async function PATCH(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const updated = pharmacyService.updateProfile(auth.user.userId, body);
+    const updated = await pharmacyService.updateProfile(auth.user.userId, body);
     return successResponse({ pharmacy: updated }, 200, auth.renewedToken);
   } catch (err: any) {
     return errorResponse(err.message || 'Profile update failed', 400, err.errors);

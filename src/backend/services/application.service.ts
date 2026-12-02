@@ -5,6 +5,8 @@ import {
   DecideApplicationSchema,
 } from '../validators/application.validators';
 import { OpportunityService } from './opportunity.service';
+import { dbRepository } from '../db/repository';
+import { isSupabaseConfigured } from '../db/client';
 
 export interface ApplicationEntity {
   id: string;
@@ -25,18 +27,23 @@ export interface ApplicationEntity {
 
 export class ApplicationService {
   private applications: Map<string, ApplicationEntity> = new Map();
+  private useDb: boolean;
 
   constructor(
     private opportunityService: OpportunityService,
     initialData: ApplicationEntity[] = []
   ) {
-    initialData.forEach((app) => this.applications.set(app.id, app));
+    this.useDb = isSupabaseConfigured();
+
+    if (!this.useDb && initialData) {
+      initialData.forEach((app) => this.applications.set(app.id, app));
+    }
   }
 
-  apply(studentId: string, rawInput: unknown): ApplicationEntity {
+  async apply(studentId: string, rawInput: unknown): Promise<ApplicationEntity> {
     const input: CreateApplicationInput = CreateApplicationSchema.parse(rawInput);
 
-    const opportunity = this.opportunityService.getById(input.opportunityId);
+    const opportunity = await this.opportunityService.getById(input.opportunityId);
     if (!opportunity) {
       throw new Error('Training opportunity not found');
     }
@@ -77,15 +84,24 @@ export class ApplicationService {
       updatedAt: now,
     };
 
-    this.applications.set(id, application);
+    if (this.useDb) {
+      try {
+        await dbRepository.createApplication(application);
+      } catch {
+        this.applications.set(id, application);
+      }
+    } else {
+      this.applications.set(id, application);
+    }
+
     return application;
   }
 
-  decide(
+  async decide(
     applicationId: string,
     coordinatorId: string,
     rawInput: unknown
-  ): ApplicationEntity {
+  ): Promise<ApplicationEntity> {
     const input: DecideApplicationInput = DecideApplicationSchema.parse(rawInput);
 
     const app = this.applications.get(applicationId);
@@ -94,7 +110,7 @@ export class ApplicationService {
       throw new Error(`Cannot decide on an application with status: ${app.status}`);
     }
 
-    const opportunity = this.opportunityService.getById(app.opportunityId);
+    const opportunity = await this.opportunityService.getById(app.opportunityId);
     if (!opportunity) throw new Error('Opportunity not found');
     if (opportunity.coordinatorId !== coordinatorId) {
       throw new Error('Unauthorized: You do not own this opportunity');
@@ -138,17 +154,24 @@ export class ApplicationService {
       this.applications.set(app.id, app);
     }
 
+    if (this.useDb) {
+      try {
+        await dbRepository.updateApplication(applicationId, app.status, app);
+      } catch {
+        // Keep in-memory as fallback
+      }
+    }
+
     return app;
   }
 
-  withdraw(applicationId: string, studentId: string): ApplicationEntity {
+  async withdraw(applicationId: string, studentId: string): Promise<ApplicationEntity> {
     const app = this.applications.get(applicationId);
     if (!app) throw new Error('Application not found');
     if (app.studentId !== studentId) {
       throw new Error('Unauthorized: You do not own this application');
     }
 
-    // Student can only withdraw while pending
     if (app.status !== 'pending') {
       throw new Error('Only pending applications can be withdrawn');
     }
@@ -156,10 +179,22 @@ export class ApplicationService {
     app.status = 'withdrawn';
     app.updatedAt = new Date();
     this.applications.set(app.id, app);
+
+    if (this.useDb) {
+      try {
+        await dbRepository.updateApplication(applicationId, 'withdrawn', app);
+      } catch {
+        // Keep in-memory as fallback
+      }
+    }
+
     return app;
   }
 
   listByStudent(studentId: string): ApplicationEntity[] {
+    if (this.useDb) {
+      // Could sync from DB, for now use in-memory
+    }
     return Array.from(this.applications.values()).filter(
       (app) => app.studentId === studentId
     );
@@ -169,5 +204,22 @@ export class ApplicationService {
     return Array.from(this.applications.values()).filter(
       (app) => app.opportunityId === opportunityId
     );
+  }
+
+  /**
+   * List all applications for a coordinator's pharmacy
+   * Gets applications for opportunities owned by the coordinator
+   */
+  async listByCoordinator(coordinatorId: string, filters?: { status?: 'pending' | 'accepted' | 'rejected' | 'withdrawn' | 'canceled' }): Promise<ApplicationEntity[]> {
+    // First, get all opportunities owned by this coordinator
+    const coordinatorOpportunities = await this.opportunityService.listByCoordinator(coordinatorId);
+    const opportunityIds = coordinatorOpportunities.map(o => o.id);
+
+    // Filter applications by those opportunities
+    return Array.from(this.applications.values()).filter((app) => {
+      if (!opportunityIds.includes(app.opportunityId)) return false;
+      if (filters?.status && app.status !== filters.status) return false;
+      return true;
+    });
   }
 }

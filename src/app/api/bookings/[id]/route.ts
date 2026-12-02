@@ -14,7 +14,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
 
   const { id } = await params;
   try {
-    const withdrawn = applicationService.withdraw(id, auth.user.userId);
+    const withdrawn = await applicationService.withdraw(id, auth.user.userId);
     return successResponse(
       { application: withdrawn, message: 'Application withdrawn successfully' },
       200,
