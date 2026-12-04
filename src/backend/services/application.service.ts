@@ -6,7 +6,8 @@ import {
 } from '../validators/application.validators';
 import { OpportunityService } from './opportunity.service';
 import { dbRepository } from '../db/repository';
-import { isSupabaseConfigured } from '../db/client';
+import { isDatabaseConfigured } from '../db/client';
+import * as pgDb from '../db/postgresql';
 
 export interface ApplicationEntity {
   id: string;
@@ -33,7 +34,7 @@ export class ApplicationService {
     private opportunityService: OpportunityService,
     initialData: ApplicationEntity[] = []
   ) {
-    this.useDb = isSupabaseConfigured();
+    this.useDb = isDatabaseConfigured();
 
     if (!this.useDb && initialData) {
       initialData.forEach((app) => this.applications.set(app.id, app));
@@ -85,11 +86,7 @@ export class ApplicationService {
     };
 
     if (this.useDb) {
-      try {
-        await dbRepository.createApplication(application);
-      } catch {
-        this.applications.set(id, application);
-      }
+      await pgDb.createApplication(application);
     } else {
       this.applications.set(id, application);
     }
@@ -155,11 +152,7 @@ export class ApplicationService {
     }
 
     if (this.useDb) {
-      try {
-        await dbRepository.updateApplication(applicationId, app.status, app);
-      } catch {
-        // Keep in-memory as fallback
-      }
+      await pgDb.updateApplication(applicationId, app.status, app);
     }
 
     return app;
@@ -181,11 +174,7 @@ export class ApplicationService {
     this.applications.set(app.id, app);
 
     if (this.useDb) {
-      try {
-        await dbRepository.updateApplication(applicationId, 'withdrawn', app);
-      } catch {
-        // Keep in-memory as fallback
-      }
+      await pgDb.updateApplication(applicationId, 'withdrawn', app);
     }
 
     return app;

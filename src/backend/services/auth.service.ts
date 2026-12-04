@@ -1,8 +1,8 @@
 import { RegisterInput, LoginInput, RegisterSchema, LoginSchema } from '../validators/auth.validators';
 import { hashPassword, comparePassword } from '../security/password';
 import { signToken, JWTPayload } from '../security/jwt';
-import { dbRepository } from '../db/repository';
-import { isSupabaseConfigured } from '../db/client';
+import { isDatabaseConfigured } from '../db/client';
+import * as pgDb from '../db/postgresql';
 import { ProfileUpdateSchema, ProfileUpdateInput } from '../validators/profile.validators';
 
 export interface UserEntity {
@@ -41,7 +41,7 @@ export class AuthService {
   private useDb: boolean;
 
   constructor(initialUsers: UserEntity[] = [], initialPharmacies: PharmacyDetailsEntity[] = []) {
-    this.useDb = isSupabaseConfigured();
+    this.useDb = isDatabaseConfigured();
 
     if (!this.useDb) {
       // Fall back to in-memory storage in development
@@ -55,7 +55,7 @@ export class AuthService {
     const normalizedEmail = input.email.toLowerCase();
 
     // Check if user exists (from memory or DB)
-    const existingUser = this.useDb ? dbRepository.findUserByEmail(normalizedEmail) : this.users.get(normalizedEmail);
+    const existingUser = this.useDb ? await pgDb.findUserByEmail(normalizedEmail) : this.users.get(normalizedEmail);
     if (existingUser) {
       throw new Error('An account with this email already exists');
     }
@@ -75,13 +75,8 @@ export class AuthService {
     };
 
     if (this.useDb) {
-      // Try database first, fallback to memory
-      try {
-        await dbRepository.createUser(user);
-      } catch {
-        // Fall back to in-memory
-        this.users.set(normalizedEmail, user);
-      }
+      // Use PostgreSQL directly
+      await pgDb.createUser(user);
     } else {
       this.users.set(normalizedEmail, user);
     }
@@ -103,15 +98,9 @@ export class AuthService {
       };
 
       if (this.useDb) {
-        try {
-          await dbRepository.createPharmacy(pharmacy);
-          this.pharmacies.set(userId, pharmacy);
-        } catch {
-          this.pharmacies.set(userId, pharmacy);
-        }
-      } else {
-        this.pharmacies.set(userId, pharmacy);
+        await pgDb.createPharmacy(pharmacy);
       }
+      this.pharmacies.set(userId, pharmacy);
     }
 
     const payload: JWTPayload = {
@@ -132,7 +121,7 @@ export class AuthService {
     // Get user from DB or memory
     let user: UserEntity | null | undefined;
     if (this.useDb) {
-      user = await dbRepository.findUserByEmail(normalizedEmail);
+      user = await pgDb.findUserByEmail(normalizedEmail);
     } else {
       user = this.users.get(normalizedEmail);
     }
@@ -166,21 +155,21 @@ export class AuthService {
 
   async getUserByEmail(email: string): Promise<UserEntity | undefined> {
     if (this.useDb) {
-      return (await dbRepository.findUserByEmail(email.toLowerCase())) || undefined;
+      return (await pgDb.findUserByEmail(email.toLowerCase())) || undefined;
     }
     return this.users.get(email.toLowerCase());
   }
 
   async getUserById(id: string): Promise<UserEntity | undefined> {
     if (this.useDb) {
-      return (await dbRepository.getUserById(id)) || undefined;
+      return (await pgDb.getUserById(id)) || undefined;
     }
     return Array.from(this.users.values()).find((u) => u.id === id);
   }
 
   async getPharmacyByCoordinatorId(coordinatorId: string): Promise<PharmacyDetailsEntity | undefined> {
     if (this.useDb) {
-      return (await dbRepository.findPharmacyByCoordinatorId(coordinatorId)) || undefined;
+      return (await pgDb.findPharmacyByCoordinatorId(coordinatorId)) || undefined;
     }
     return this.pharmacies.get(coordinatorId);
   }
@@ -191,7 +180,7 @@ export class AuthService {
     // Get user from DB or memory
     let user: UserEntity | null | undefined;
     if (this.useDb) {
-      user = await dbRepository.getUserById(userId);
+      user = await pgDb.getUserById(userId);
       if (!user) throw new Error('User not found');
     } else {
       user = Array.from(this.users.values()).find((u) => u.id === userId) || null;
@@ -206,11 +195,7 @@ export class AuthService {
 
     // Update in DB or memory
     if (this.useDb) {
-      try {
-        await dbRepository.updateUser(userId, user);
-      } catch {
-        // Fall back to in-memory
-      }
+      await pgDb.updateUser(userId, user);
     }
 
     this.users.set(user.email.toLowerCase(), user);
@@ -242,11 +227,7 @@ export class AuthService {
     };
 
     if (this.useDb) {
-      try {
-        await dbRepository.updateUser(userId, updatedUser);
-      } catch {
-        // Fall back to in-memory
-      }
+      await pgDb.updateUser(userId, updatedUser);
     }
 
     // Update in-memory store

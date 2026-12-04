@@ -2,6 +2,23 @@
 # Docker Compose configuration
 
 services:
+  db:
+    image: postgres:16-alpine
+    container_name: pharmapath-db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ayhamT05
+      POSTGRES_DB: Ppath-test
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker-entrypoint-initdb.d:/docker-entrypoint-initdb.d:ro
+    command: >
+      postgres
+      -c log_statement=all
+    restart: unless-stopped
+
   app:
     build:
       context: .
@@ -10,20 +27,20 @@ services:
     ports:
       - "3000:3000"
     environment:
-      # Required for development mode (hot reload)
-      - NODE_ENV=development
-      - NODE_OPTIONS=--no-warnings
-      - NEXT_TELEMETRY_DISABLED=1
+      NODE_ENV: production
+      NODE_OPTIONS: --no-warnings
+      NEXT_TELEMETRY_DISABLED: 1
+      DATABASE_URL: postgresql://postgres:ayhamT05@db:5432/Ppath-test
+      JWT_SECRET: dev-secret-change-in-production
+      PORT: 3000
     volumes:
       - .:/app
       - /app/node_modules
       - /app/.next
-    # For production use, comment out volumes and use:
-    # environment:
-    #   - DATABASE_URL=${DATABASE_URL}
-    #   - NEXT_PUBLIC_SUPABASE_URL=${NEXT_PUBLIC_SUPABASE_URL}
-    #   - NEXT_PUBLIC_SUPABASE_ANON_KEY=${NEXT_PUBLIC_SUPABASE_ANON_KEY}
-    #   - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY}
-    #   - JWT_SECRET=${JWT_SECRET}
-    #   - GEMINI_API_KEY=${GEMINI_API_KEY}
+    depends_on:
+      db:
+        condition: service_started
     restart: unless-stopped
+
+volumes:
+  postgres_data:

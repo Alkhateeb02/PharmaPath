@@ -4,14 +4,15 @@ import {
 } from '../validators/pharmacy.validators';
 import { PharmacyDetailsEntity } from './auth.service';
 import { dbRepository } from '../db/repository';
-import { isSupabaseConfigured } from '../db/client';
+import { isDatabaseConfigured } from '../db/client';
+import * as pgDb from '../db/postgresql';
 
 export class PharmacyService {
   private pharmacies: Map<string, PharmacyDetailsEntity> = new Map();
   private useDb: boolean;
 
   constructor(initialData: PharmacyDetailsEntity[] = []) {
-    this.useDb = isSupabaseConfigured();
+    this.useDb = isDatabaseConfigured();
 
     if (!this.useDb && initialData) {
       // Fall back to in-memory storage in development
@@ -21,7 +22,7 @@ export class PharmacyService {
 
   async getByCoordinatorId(coordinatorId: string): Promise<PharmacyDetailsEntity | null> {
     if (this.useDb) {
-      const result = await dbRepository.findPharmacyByCoordinatorId(coordinatorId);
+      const result = await pgDb.findPharmacyByCoordinatorId(coordinatorId);
       if (!result) return null;
       // Cache for subsequent calls
       this.pharmacies.set(coordinatorId, result);
@@ -35,7 +36,24 @@ export class PharmacyService {
    */
   async listPublic(city?: string, query?: string): Promise<PharmacyDetailsEntity[]> {
     if (this.useDb) {
-      return await dbRepository.listPharmacies();
+      const allPharmacies = await pgDb.listPharmacies();
+
+      // Filter by city if provided
+      if (city) {
+        return allPharmacies.filter(p => p.city === city);
+      }
+
+      // Filter by search query if provided
+      if (query) {
+        const searchTerm = query.toLowerCase();
+        return allPharmacies.filter(p =>
+          p.pharmacyName?.toLowerCase().includes(searchTerm) ||
+          p.description?.toLowerCase().includes(searchTerm) ||
+          p.licenseNumber?.toLowerCase().includes(searchTerm)
+        );
+      }
+
+      return allPharmacies;
     }
 
     // In-memory implementation
@@ -74,11 +92,7 @@ export class PharmacyService {
     pharmacy.updatedAt = new Date();
 
     if (this.useDb) {
-      try {
-        dbRepository.updatePharmacy(coordinatorId, pharmacy);
-      } catch {
-        // Fall back to in-memory
-      }
+      await pgDb.updatePharmacy(coordinatorId, pharmacy);
     }
 
     this.pharmacies.set(coordinatorId, pharmacy);

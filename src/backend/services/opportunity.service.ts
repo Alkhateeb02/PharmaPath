@@ -6,7 +6,8 @@ import {
   OpportunityFilterInput,
 } from '../validators/opportunity.validators';
 import { dbRepository } from '../db/repository';
-import { isSupabaseConfigured } from '../db/client';
+import { isDatabaseConfigured } from '../db/client';
+import * as pgDb from '../db/postgresql';
 
 export interface OpportunityEntity {
   id: string;
@@ -42,7 +43,7 @@ export class OpportunityService {
   private useDb: boolean;
 
   constructor(initialData: OpportunityEntity[] = []) {
-    this.useDb = isSupabaseConfigured();
+    this.useDb = isDatabaseConfigured();
 
     if (!this.useDb && initialData) {
       initialData.forEach((opp) => this.opportunities.set(opp.id, opp));
@@ -83,11 +84,7 @@ export class OpportunityService {
     };
 
     if (this.useDb) {
-      try {
-        dbRepository.createOpportunity(opportunity);
-      } catch {
-        this.opportunities.set(id, opportunity);
-      }
+      pgDb.createOpportunity(opportunity);
     } else {
       this.opportunities.set(id, opportunity);
     }
@@ -97,7 +94,7 @@ export class OpportunityService {
 
   async getById(id: string): Promise<OpportunityEntity | null> {
     if (this.useDb) {
-      return await dbRepository.getOpportunityById(id);
+      return await pgDb.getOpportunityById(id);
     }
     const opp = this.opportunities.get(id);
     if (!opp || opp.status === 'deleted') return null;
@@ -177,7 +174,7 @@ export class OpportunityService {
     };
   }
 
-  softDelete(id: string, coordinatorId: string): void {
+  async softDelete(id: string, coordinatorId: string): Promise<void> {
     const opp = this.opportunities.get(id);
     if (!opp) throw new Error('Opportunity not found');
     if (opp.coordinatorId !== coordinatorId) {
@@ -189,11 +186,7 @@ export class OpportunityService {
     opp.updatedAt = new Date();
 
     if (this.useDb) {
-      try {
-        dbRepository.softDeleteOpportunity(id, coordinatorId);
-      } catch {
-        this.opportunities.set(id, opp);
-      }
+      await pgDb.softDeleteOpportunity(id, coordinatorId);
     } else {
       this.opportunities.set(id, opp);
     }
@@ -255,11 +248,7 @@ export class OpportunityService {
     opp.updatedAt = new Date();
 
     if (this.useDb) {
-      try {
-        dbRepository.updateOpportunity(id, opp);
-      } catch {
-        this.opportunities.set(id, opp);
-      }
+      await pgDb.updateOpportunity(id, opp);
     } else {
       this.opportunities.set(id, opp);
     }

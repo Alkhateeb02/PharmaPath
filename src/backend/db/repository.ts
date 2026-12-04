@@ -1,4 +1,4 @@
-import { isSupabaseConfigured, getSupabaseAdminClient } from './client';
+import { isSupabaseConfigured, getSupabaseAdminClient, getPgPool, isDatabaseConfigured } from './client';
 import { UserEntity, PharmacyDetailsEntity } from '../services/auth.service';
 import { OpportunityEntity } from '../services/opportunity.service';
 import { ApplicationEntity } from '../services/application.service';
