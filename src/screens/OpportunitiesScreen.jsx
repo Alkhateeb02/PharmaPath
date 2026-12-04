@@ -1,17 +1,105 @@
 'use client';
 
-import { Suspense, useMemo } from 'react';
-import Image from 'next/image';
+import { useState, useEffect, useMemo } from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'motion/react';
-import { Sparkles } from 'lucide-react';
 import { opportunitiesSample } from '@/data/opportunitiesSample';
-import { useCustomOpportunities } from '@/data/pharmacyDashboardData';
+import { useLanguage } from '@/context/LanguageProvider';
 import OpportunitiesFilterBar from '@/components/opportunities/OpportunitiesFilterBar';
 import OpportunitiesResultRows from '@/components/opportunities/OpportunitiesResultRows';
-import lookingIllustration from '@/imgs/undraw_looking_for_answers.svg';
-import { useLanguage } from '@/context/LanguageProvider';
+
+const API_BASE = '/api';
+
+// Transform API opportunity to frontend format
+function transformOpportunity(apiOpp) {
+  if (!apiOpp) return null;
+
+  return {
+    id: apiOpp.id,
+    sector: apiOpp.sector || 'community',
+    city: apiOpp.city || 'amman',
+    availablePositions: apiOpp.available_seats !== undefined ? apiOpp.available_seats : 1,
+    totalPositions: apiOpp.total_seats || apiOpp.available_seats || 1,
+    workingHours: apiOpp.shift_type || 'morning',
+    availableDates: {
+      from: apiOpp.start_date || '',
+      to: apiOpp.end_date || '',
+    },
+    interest: apiOpp.focus_area || 'counseling',
+    title: {
+      ar: apiOpp.title_ar || '',
+      en: apiOpp.title_en || '',
+    },
+    organization: {
+      ar: apiOpp.pharmacy_name ? `${apiOpp.pharmacy_name}` : '',
+      en: apiOpp.title_en || apiOpp.title_ar || '',
+    },
+    locationDetail: {
+      ar: apiOpp.detailed_location_ar || '',
+      en: apiOpp.detailed_location_en || '',
+    },
+    schedule: {
+      ar: apiOpp.schedule_and_hours_ar || '',
+      en: apiOpp.schedule_and_hours_en || '',
+    },
+    requirements: {
+      ar: Array.isArray(apiOpp.requirements_ar) ? apiOpp.requirements_ar : [],
+      en: Array.isArray(apiOpp.requirements_en) ? apiOpp.requirements_en : [],
+    },
+    summary: {
+      ar: apiOpp.program_summary_ar || '',
+      en: apiOpp.program_summary_en || '',
+    },
+    contact: {
+      coordinator: {
+        ar: apiOpp.coordinator_name || 'Training Coordinator',
+        en: apiOpp.coordinator_name || 'Training Coordinator',
+      },
+      email: apiOpp.contact_email || '',
+      phone: apiOpp.contact_phone || '',
+    },
+    status: apiOpp.status || 'active',
+  };
+}
+
+async function fetchOpportunities(filters) {
+  const params = new URLSearchParams();
+  if (filters.sector) params.set('sector', filters.sector);
+  if (filters.city) params.set('city', filters.city);
+  if (filters.shiftType) params.set('shiftType', filters.shiftType);
+  if (filters.focusArea) params.set('focusArea', filters.focusArea);
+  if (filters.dateFrom) params.set('dateFrom', filters.dateFrom);
+  if (filters.dateTo) params.set('dateTo', filters.dateTo);
+  if (filters.q) params.set('q', filters.q);
+  if (filters.page) params.set('page', filters.page);
+  if (filters.limit) params.set('limit', filters.limit);
+
+  try {
+    const response = await fetch(`/api/opportunities?${params.toString()}`, {
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+    });
+    const data = await response.json();
+    if (data.success && data.opportunities) {
+      return {
+        items: data.opportunities.map(transformOpportunity),
+        total: data.total || data.opportunities.length,
+      };
+    }
+    // Fall back to sample data on error
+    return {
+      items: opportunitiesSample.map(transformOpportunity),
+      total: opportunitiesSample.length,
+    };
+  } catch (err) {
+    console.error('Failed to fetch opportunities:', err);
+    return {
+      items: opportunitiesSample.map(transformOpportunity),
+      total: opportunitiesSample.length,
+    };
+  }
+}
 
 function OpportunitiesDirectoryContent() {
   const { t } = useTranslation('common');
@@ -19,6 +107,10 @@ function OpportunitiesDirectoryContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
+
+  const [opportunities, setOpportunities] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
 
   const filters = useMemo(
     () => ({
@@ -45,30 +137,51 @@ function OpportunitiesDirectoryContent() {
     router.replace(pathname, { scroll: false });
   };
 
-  const customOpportunities = useCustomOpportunities();
+  useEffect(() => {
+    setLoading(true);
+    fetchOpportunities(filters).then((result) => {
+      setOpportunities(result.items);
+      setTotal(result.total);
+      setLoading(false);
+    });
+  }, [filters]);
 
   const filteredOpportunities = useMemo(() => {
     const query = filters.q.trim().toLowerCase();
-    const allOpportunities = [...customOpportunities, ...opportunitiesSample];
-    return allOpportunities.filter((opp) => {
+
+    return opportunities.filter(opp => {
+      if (!opp) return false;
+      if (opp.status === 'deleted') return false;
+
       if (filters.sector && opp.sector !== filters.sector) return false;
       if (filters.city && opp.city !== filters.city) return false;
       if (filters.workingHours && opp.workingHours !== filters.workingHours) return false;
       if (filters.interest && opp.interest !== filters.interest) return false;
       if (filters.dateFrom && opp.availableDates.to < filters.dateFrom) return false;
       if (filters.dateTo && opp.availableDates.from > filters.dateTo) return false;
+
       if (query) {
         const title = (pick(opp.title) || '').toLowerCase();
         const org = (pick(opp.organization) || '').toLowerCase();
-        const city = (pick(opp.city) || '').toLowerCase();
         const summary = (pick(opp.summary) || '').toLowerCase();
-        if (!title.includes(query) && !org.includes(query) && !city.includes(query) && !summary.includes(query)) {
+        if (!title.includes(query) && !org.includes(query) && !summary.includes(query)) {
           return false;
         }
       }
+
       return true;
     });
-  }, [filters, pick, customOpportunities]);
+  }, [opportunities, filters, pick]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#f6fbfa] dark:bg-[#051411] pb-18 transition-colors">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 text-center">
+          <p className="text-[#004339] dark:text-[#99dcd2]">Loading opportunities...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#f6fbfa] dark:bg-[#051411] pb-18 transition-colors">
@@ -77,11 +190,6 @@ function OpportunitiesDirectoryContent() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-row items-center justify-between gap-3 sm:gap-8">
             <div className="flex-1 space-y-2 sm:space-y-3">
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#ccede8] dark:bg-[#0b1e1b] text-[#004339] dark:text-[#99dcd2] border border-[#66cabb] dark:border-[#1e403a] text-[10px] sm:text-xs font-bold shadow-2xs">
-                <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#00a78e]" />
-                <span>{t('opportunitiesPage.badge')}</span>
-              </span>
-
               <h1 className="font-display font-extrabold text-lg sm:text-2xl lg:text-3xl text-[#00211c] dark:text-white leading-tight">
                 {t('opportunitiesPage.title')}
               </h1>
@@ -101,21 +209,6 @@ function OpportunitiesDirectoryContent() {
                 </span>
               </div>
             </div>
-
-            <div className="relative shrink-0 flex items-center justify-center">
-              <motion.div
-                animate={{ y: [-3, 3, -3] }}
-                transition={{ duration: 4.5, repeat: Infinity, ease: 'easeInOut' }}
-                className="relative w-24 h-20 sm:w-44 sm:h-32 md:w-56 md:h-40"
-              >
-                <Image
-                  src={lookingIllustration}
-                  alt={t('opportunitiesPage.title')}
-                  className="w-full h-full object-contain drop-shadow-xs"
-                  priority
-                />
-              </motion.div>
-            </div>
           </div>
         </div>
       </section>
@@ -130,6 +223,7 @@ function OpportunitiesDirectoryContent() {
         <OpportunitiesResultRows
           opportunities={filteredOpportunities}
           onReset={resetFilters}
+          isLoading={loading}
         />
       </div>
     </div>
@@ -137,9 +231,5 @@ function OpportunitiesDirectoryContent() {
 }
 
 export default function OpportunitiesScreen() {
-  return (
-    <Suspense fallback={<div className="min-h-screen bg-[#f6fbfa] dark:bg-[#051411]" />}>
-      <OpportunitiesDirectoryContent />
-    </Suspense>
-  );
+  return <OpportunitiesDirectoryContent />;
 }

@@ -6,7 +6,9 @@
     "references": "References",
     "about": "About",
     "login": "Sign In",
-    "register": "Register"
+    "register": "Register",
+    "logout": "Sign Out",
+    "dashboard": "Dashboard"
   },
   "hero": {
     "badge": "Pharmacy Field Training Portal",

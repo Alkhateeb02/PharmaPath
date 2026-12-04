@@ -53,12 +53,27 @@ export class ApplicationService {
     }
 
     // Check for existing active application (pending or accepted)
-    const existing = Array.from(this.applications.values()).find(
-      (app) =>
-        app.studentId === studentId &&
-        app.opportunityId === input.opportunityId &&
-        (app.status === 'pending' || app.status === 'accepted')
-    );
+    let existing = null;
+    if (this.useDb) {
+      // Check in database for existing application
+      const queryResult = await pgDb.query(`
+        SELECT * FROM applications
+        WHERE student_id = $1 AND opportunity_id = $2 AND status IN ('pending', 'accepted')
+      `, [studentId, input.opportunityId]);
+      existing = queryResult.rows[0] ? {
+        id: queryResult.rows[0].id,
+        studentId: queryResult.rows[0].student_id,
+        opportunityId: queryResult.rows[0].opportunity_id,
+        status: queryResult.rows[0].status,
+      } : null;
+    } else {
+      existing = Array.from(this.applications.values()).find(
+        (app) =>
+          app.studentId === studentId &&
+          app.opportunityId === input.opportunityId &&
+          (app.status === 'pending' || app.status === 'accepted')
+      );
+    }
     if (existing) {
       throw new Error(
         `You already have an active application with status: ${existing.status}`
@@ -180,9 +195,9 @@ export class ApplicationService {
     return app;
   }
 
-  listByStudent(studentId: string): ApplicationEntity[] {
+  async listByStudent(studentId: string): Promise<ApplicationEntity[]> {
     if (this.useDb) {
-      // Could sync from DB, for now use in-memory
+      return await pgDb.listApplicationsByStudent(studentId);
     }
     return Array.from(this.applications.values()).filter(
       (app) => app.studentId === studentId
@@ -200,6 +215,9 @@ export class ApplicationService {
    * Gets applications for opportunities owned by the coordinator
    */
   async listByCoordinator(coordinatorId: string, filters?: { status?: 'pending' | 'accepted' | 'rejected' | 'withdrawn' | 'canceled' }): Promise<ApplicationEntity[]> {
+    if (this.useDb) {
+      return await pgDb.listApplicationsByCoordinator(coordinatorId, filters);
+    }
     // First, get all opportunities owned by this coordinator
     const coordinatorOpportunities = await this.opportunityService.listByCoordinator(coordinatorId);
     const opportunityIds = coordinatorOpportunities.map(o => o.id);

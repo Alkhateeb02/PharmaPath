@@ -12,17 +12,22 @@ import { useLanguage } from '@/context/LanguageProvider';
 
 const INITIAL_FORM = {
   titleAr: '',
+  titleEn: '',
   sector: 'community',
   city: 'amman',
   locationAr: '',
+  locationEn: '',
   availablePositions: 2,
   workingHours: 'morning',
   interest: 'counseling',
   scheduleAr: 'الأحد – الخميس | 08:30 صباحاً – 02:30 ظهراً',
+  scheduleEn: 'Sunday – Thursday | 08:30 AM – 02:30 PM',
   dateFrom: '2025-06-01',
   dateTo: '2025-08-31',
   summaryAr: '',
+  summaryEn: '',
   requirementsAr: '',
+  requirementsEn: '',
 };
 
 export default function PharmacyAddOfferSection({ isOpen, onClose, profile, onAddOffer }) {
@@ -42,6 +47,7 @@ export default function PharmacyAddOfferSection({ isOpen, onClose, profile, onAd
 
     onAddOffer({
       ...form,
+      language,
       organizationAr: profile.pharmacyName,
       organizationEn: profile.pharmacyNameEn || profile.pharmacyName,
       coordinatorName: profile.coordinatorName,
@@ -100,7 +106,7 @@ export default function PharmacyAddOfferSection({ isOpen, onClose, profile, onAd
         <form onSubmit={handleSubmit} className="overflow-y-auto p-5 space-y-3.5">
           <div>
             <label className={labelCls}>
-              {isEn ? 'Opportunity Title *' : 'عنوان الإعلان التدريبي *'}
+              {isEn ? 'Opportunity Title (Arabic) *' : 'عنوان الإعلان التدريبي (العربي) *'}
             </label>
             <input
               type="text"
@@ -109,9 +115,22 @@ export default function PharmacyAddOfferSection({ isOpen, onClose, profile, onAd
               onChange={(e) => setForm({ ...form, titleAr: e.target.value })}
               placeholder={
                 isEn
-                  ? 'e.g., Community Pharmacy — Patient Counseling'
+                  ? 'Community Pharmacy — Patient Counseling'
                   : 'مثال: تدريب صيدلية مجتمع — الإرشاد الدوائي وصرف الوصفات'
               }
+              className={inputCls}
+            />
+          </div>
+
+          <div>
+            <label className={labelCls}>
+              {isEn ? 'Opportunity Title (English)' : 'عنوان الإعلان التدريبي (الإنجليزي)'}
+            </label>
+            <input
+              type="text"
+              value={form.titleEn}
+              onChange={(e) => setForm({ ...form, titleEn: e.target.value })}
+              placeholder={isEn ? 'Community Pharmacy — Patient Counseling' : 'مثال: تدريب صيدلية مجتمع — الإرشاد الدوائي وصرف الوصفات'}
               className={inputCls}
             />
           </div>
@@ -151,32 +170,45 @@ export default function PharmacyAddOfferSection({ isOpen, onClose, profile, onAd
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className={labelCls}>
-                {isEn ? 'Detailed Location *' : 'الموقع التفصيلي *'}
+                {isEn ? 'Detailed Location (Arabic) *' : 'الموقع التفصيلي (العربي) *'}
               </label>
               <input
                 type="text"
                 required
                 value={form.locationAr}
                 onChange={(e) => setForm({ ...form, locationAr: e.target.value })}
-                placeholder={isEn ? 'e.g., Amman — Medina St.' : 'مثال: عمّان — شارع المدينة المنورة'}
+                placeholder={isEn ? 'Amman — Medina St.' : 'مثال: عمّان — شارع المدينة المنورة'}
                 className={inputCls}
               />
             </div>
 
             <div>
               <label className={labelCls}>
-                {isEn ? 'Available Seats' : 'عدد المقاعد المتاحة'}
+                {isEn ? 'Detailed Location (English)' : 'الموقع التفصيلي (الإنجليزي)'}
               </label>
               <input
-                type="number"
-                min={1}
-                max={50}
-                required
-                value={form.availablePositions}
-                onChange={(e) => setForm({ ...form, availablePositions: e.target.value })}
+                type="text"
+                value={form.locationEn}
+                onChange={(e) => setForm({ ...form, locationEn: e.target.value })}
+                placeholder={isEn ? 'Amman — Medina Street' : 'مثال: عمّان — شارع المدينة المنورة'}
                 className={inputCls}
               />
             </div>
+          </div>
+
+          <div>
+            <label className={labelCls}>
+              {isEn ? 'Available Seats' : 'عدد المقاعد المتاحة'}
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={50}
+              required
+              value={form.availablePositions}
+              onChange={(e) => setForm({ ...form, availablePositions: e.target.value })}
+              className={inputCls}
+            />
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -213,13 +245,25 @@ export default function PharmacyAddOfferSection({ isOpen, onClose, profile, onAd
 
           <div>
             <label className={labelCls}>
-              {isEn ? 'Schedule & Hours' : 'أوقات وساعات التدريب'}
+              {isEn ? 'Schedule & Hours (Arabic) *' : 'أوقات وساعات التدريب (العربي) *'}
             </label>
             <input
               type="text"
               required
               value={form.scheduleAr}
               onChange={(e) => setForm({ ...form, scheduleAr: e.target.value })}
+              className={inputCls}
+            />
+          </div>
+
+          <div>
+            <label className={labelCls}>
+              {isEn ? 'Schedule & Hours (English)' : 'أوقات وساعات التدريب (الإنجليزي)'}
+            </label>
+            <input
+              type="text"
+              value={form.scheduleEn}
+              onChange={(e) => setForm({ ...form, scheduleEn: e.target.value })}
               className={inputCls}
             />
           </div>
@@ -251,7 +295,7 @@ export default function PharmacyAddOfferSection({ isOpen, onClose, profile, onAd
 
           <div>
             <label className={labelCls}>
-              {isEn ? 'Program Summary *' : 'نبذة عن البرنامج التدريبي *'}
+              {isEn ? 'Program Summary (Arabic) *' : 'نبذة عن البرنامج التدريبي (العربي) *'}
             </label>
             <textarea
               rows={2}
@@ -269,7 +313,20 @@ export default function PharmacyAddOfferSection({ isOpen, onClose, profile, onAd
 
           <div>
             <label className={labelCls}>
-              {isEn ? 'Requirements (one per line)' : 'متطلبات الالتحاق (كل متطلب في سطر)'}
+              {isEn ? 'Program Summary (English)' : 'نبذة عن البرنامج التدريبي (الإنجليزي)'}
+            </label>
+            <textarea
+              rows={2}
+              value={form.summaryEn}
+              onChange={(e) => setForm({ ...form, summaryEn: e.target.value })}
+              placeholder={isEn ? 'Brief description of daily tasks and learning goals...' : 'وصف مختصر للمهام اليومية والمهارات التي سيكتسبها الطالب...'}
+              className={inputCls}
+            />
+          </div>
+
+          <div>
+            <label className={labelCls}>
+              {isEn ? 'Requirements (Arabic, one per line)' : 'المتطلبات (العربية، كل متطلب في سطر)'}
             </label>
             <textarea
               rows={2}
@@ -280,6 +337,19 @@ export default function PharmacyAddOfferSection({ isOpen, onClose, profile, onAd
                   ? 'Completed Pharmacology I\nOfficial faculty training letter'
                   : 'إتمام مساق علم الأدوية (1) بنجاح\nإحضار كتاب التدريب الميداني الرسمي من الكلية'
               }
+              className={inputCls}
+            />
+          </div>
+
+          <div>
+            <label className={labelCls}>
+              {isEn ? 'Requirements (English, one per line)' : 'المتطلبات (الإنجليزية، كل متطلب في سطر)'}
+            </label>
+            <textarea
+              rows={2}
+              value={form.requirementsEn}
+              onChange={(e) => setForm({ ...form, requirementsEn: e.target.value })}
+              placeholder={isEn ? 'Completed Pharmacology I\nOfficial faculty training letter' : 'Completed Pharmacology I\nOfficial faculty training letter'}
               className={inputCls}
             />
           </div>

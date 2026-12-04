@@ -1,14 +1,79 @@
 import { NextRequest } from 'next/server';
 import { getAuthenticatedUser, errorResponse, successResponse } from '@/backend/apiHelpers';
-import { opportunityService } from '@/backend/container';
+import { opportunityService, pharmacyService } from '@/backend/container';
+import * as pgDb from '@/backend/db/postgresql';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const opp = opportunityService.getById(id);
+
+  // Use async getById since we need to enrich with pharmacy data
+  const opp = await opportunityService.getById(id);
   if (!opp) {
     return errorResponse('Opportunity not found', 404);
   }
-  return successResponse({ opportunity: opp });
+
+  // Enrich with pharmacy and coordinator info
+  let pharmacyName = 'Unknown Pharmacy';
+  let coordinatorName = 'Training Coordinator';
+  let contactEmail = '';
+  let contactPhone = '';
+  let enrichedCity = opp.city;
+
+  try {
+    const oppDetail = await pgDb.getOpportunityWithPharmacy(id);
+    if (oppDetail?.pharmacy_name) {
+      pharmacyName = oppDetail.pharmacy_name;
+    }
+    if (oppDetail?.pharmacy_city) {
+      enrichedCity = oppDetail.pharmacy_city as typeof enrichedCity;
+    }
+  } catch {
+    // If DB query fails, try to get pharmacy from service
+    try {
+      const pharmacy = await pharmacyService.getByCoordinatorId(opp.pharmacyId);
+      if (pharmacy?.pharmacyName) {
+        pharmacyName = pharmacy.pharmacyName;
+      }
+      if (pharmacy?.contactEmail) {
+        contactEmail = pharmacy.contactEmail;
+      }
+      if (pharmacy?.contactPhone) {
+        contactPhone = pharmacy.contactPhone;
+      }
+    } catch {
+      // Continue with defaults
+    }
+  }
+
+  // Try to get coordinator contact info from the opportunity's pharmacy
+  if (!contactPhone) {
+    try {
+      const pharmacy = await pharmacyService.getByCoordinatorId(opp.pharmacyId);
+      if (pharmacy?.contactPhone) {
+        contactPhone = pharmacy.contactPhone;
+        contactEmail = pharmacy.contactEmail || '';
+      }
+    } catch {
+      // Continue with defaults
+    }
+  }
+
+  // If we still don't have contact info, set placeholder
+  if (!contactEmail && !contactPhone) {
+    contactEmail = 'coordinator@pharmapath.edu';
+    contactPhone = '+962 7 9123 4567';
+  }
+
+  const enrichedOpp = {
+    ...opp,
+    city: enrichedCity,
+    pharmacy_name: pharmacyName,
+    coordinator_name: coordinatorName,
+    contact_email: contactEmail,
+    contact_phone: contactPhone,
+  };
+
+  return successResponse({ opportunity: enrichedOpp });
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

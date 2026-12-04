@@ -489,6 +489,249 @@ export async function acceptApplicationRPC(
   return result.rows[0];
 }
 
+// Search opportunities with filters
+export interface SearchOpportunityFilters {
+  sector?: string;
+  city?: string;
+  shiftType?: string;
+  focusArea?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  page?: number;
+  limit?: number;
+  query?: string;
+}
+
+export async function searchOpportunitysWithFilters(
+  filters: SearchOpportunityFilters
+): Promise<{ items: OpportunityEntity[]; total: number }> {
+  const pgPool = getPool();
+  const page = filters.page || 1;
+  const limit = filters.limit || 20;
+  const offset = (page - 1) * limit;
+
+  let whereClause = `WHERE status = 'active'`;
+  const queryParams: any[] = [];
+  let paramIndex = 1;
+
+  if (filters.sector) {
+    queryParams.push(filters.sector);
+    whereClause += ` AND sector = $${paramIndex++}`;
+  }
+  if (filters.city) {
+    queryParams.push(filters.city);
+    whereClause += ` AND city = $${paramIndex++}`;
+  }
+  if (filters.shiftType) {
+    queryParams.push(filters.shiftType);
+    whereClause += ` AND shift_type = $${paramIndex++}`;
+  }
+  if (filters.focusArea) {
+    queryParams.push(filters.focusArea);
+    whereClause += ` AND focus_area = $${paramIndex++}`;
+  }
+  if (filters.dateFrom) {
+    queryParams.push(filters.dateFrom);
+    whereClause += ` AND start_date >= $${paramIndex++}`;
+  }
+  if (filters.dateTo) {
+    queryParams.push(filters.dateTo);
+    whereClause += ` AND end_date <= $${paramIndex++}`;
+  }
+
+  // Search in title, location, summary
+  if (filters.query && filters.query.trim()) {
+    const searchTerm = `%${filters.query.toLowerCase().trim()}%`;
+    whereClause += ` AND (
+      LOWER(title_ar) LIKE LOWER(${paramIndex}) OR
+      LOWER(title_en) LIKE LOWER(${paramIndex}) OR
+      LOWER(detailed_location_ar) LIKE LOWER(${paramIndex}) OR
+      LOWER(detailed_location_en) LIKE LOWER(${paramIndex}) OR
+      LOWER(program_summary_ar) LIKE LOWER(${paramIndex}) OR
+      LOWER(program_summary_en) LIKE LOWER(${paramIndex})
+    )`;
+    paramIndex++;
+  }
+
+  // Get total count
+  const countResult = await pgPool.query(
+    `SELECT COUNT(*) FROM training_opportunities ${whereClause}`,
+    queryParams
+  );
+  const total = parseInt(countResult.rows[0].count, 10);
+
+  // Get paginated results
+  queryParams.push(limit);
+  whereClause += ` ORDER BY created_at DESC LIMIT $${paramIndex++} OFFSET $${paramIndex}`;
+  queryParams.push(offset);
+
+  const result = await pgPool.query(
+    `SELECT * FROM training_opportunities ${whereClause}`,
+    queryParams
+  );
+
+  return {
+    items: result.rows.map((row: any) => ({
+      id: row.id,
+      slug: row.slug,
+      coordinatorId: row.coordinator_id,
+      pharmacyId: row.pharmacy_id,
+      title: row.title_ar,
+      titleEn: row.title_en || row.title_ar,
+      sector: row.sector,
+      city: row.city,
+      detailedLocation: row.detailed_location_ar,
+      detailedLocationEn: row.detailed_location_en || row.detailed_location_ar,
+      availableSeats: row.available_seats,
+      totalSeats: row.total_seats,
+      shiftType: row.shift_type,
+      focusArea: row.focus_area,
+      scheduleAndHours: row.schedule_and_hours_ar,
+      scheduleAndHoursEn: row.schedule_and_hours_en || row.schedule_and_hours_ar,
+      startDate: row.start_date,
+      endDate: row.end_date,
+      programSummary: row.program_summary_ar,
+      programSummaryEn: row.program_summary_en || row.program_summary_ar,
+      requirements: row.requirements_ar || [],
+      requirementsEn: row.requirements_en || [],
+      status: row.status,
+      createdAt: new Date(row.created_at),
+      updatedAt: new Date(row.updated_at),
+    })),
+    total,
+  };
+}
+
+// List opportunities by coordinator
+export async function listOpportunitiesByCoordinator(
+  coordinatorId: string,
+  filters?: { status?: 'active' | 'archived' | 'deleted' }
+): Promise<OpportunityEntity[]> {
+  const pgPool = getPool();
+  let whereClause = `WHERE coordinator_id = $1`;
+  const queryParams: any[] = [coordinatorId];
+
+  if (filters?.status && filters.status !== 'active') {
+    whereClause += ` AND status = $${queryParams.length + 1}`;
+    queryParams.push(filters.status);
+  }
+
+  const result = await pgPool.query(
+    `SELECT * FROM training_opportunities ${whereClause} ORDER BY created_at DESC`,
+    queryParams
+  );
+
+  return result.rows.map((row: any) => ({
+    id: row.id,
+    slug: row.slug,
+    coordinatorId: row.coordinator_id,
+    pharmacyId: row.pharmacy_id,
+    title: row.title_ar,
+    titleEn: row.title_en || row.title_ar,
+    sector: row.sector,
+    city: row.city,
+    detailedLocation: row.detailed_location_ar,
+    detailedLocationEn: row.detailed_location_en || row.detailed_location_ar,
+    availableSeats: row.available_seats,
+    totalSeats: row.total_seats,
+    shiftType: row.shift_type,
+    focusArea: row.focus_area,
+    scheduleAndHours: row.schedule_and_hours_ar,
+    scheduleAndHoursEn: row.schedule_and_hours_en || row.schedule_and_hours_ar,
+    startDate: row.start_date,
+    endDate: row.end_date,
+    programSummary: row.program_summary_ar,
+    programSummaryEn: row.program_summary_en || row.program_summary_ar,
+    requirements: row.requirements_ar || [],
+    requirementsEn: row.requirements_en || [],
+    status: row.status,
+    createdAt: new Date(row.created_at),
+    updatedAt: new Date(row.updated_at),
+  }));
+}
+
+// List applications by coordinator for their opportunities
+export async function listApplicationsByCoordinator(coordinatorId: string, filters?: { status?: string }): Promise<ApplicationEntity[]> {
+  const pgPool = getPool();
+  let whereClause = `WHERE o.coordinator_id = $1`;
+  const queryParams: any[] = [coordinatorId];
+
+  if (filters?.status) {
+    whereClause += ` AND a.status = $${queryParams.length + 1}`;
+    queryParams.push(filters.status);
+  }
+
+  const result = await pgPool.query(
+    `SELECT a.* FROM applications a
+     JOIN training_opportunities o ON a.opportunity_id = o.id
+     ${whereClause}
+     ORDER BY a.applied_at DESC`,
+    queryParams
+  );
+
+  return result.rows.map((row: any) => ({
+    id: row.id,
+    opportunityId: row.opportunity_id,
+    studentId: row.student_id,
+    preferredShift: row.preferred_shift,
+    studentUniversity: row.student_university,
+    studentAcademicYear: row.student_academic_year,
+    studentPhone: row.student_phone,
+    studentNote: row.student_note,
+    status: row.status,
+    decisionNote: row.decision_note,
+    decidedBy: row.decided_by,
+    appliedAt: new Date(row.applied_at),
+    decidedAt: row.decided_at ? new Date(row.decided_at) : null,
+    updatedAt: new Date(row.updated_at),
+  }));
+}
+
+// Get opportunity with pharmacy name for applications
+export async function getOpportunityWithPharmacy(opportunityId: string): Promise<OpportunityEntity & { pharmacy_name: string; pharmacy_city: string } | null> {
+  const pgPool = getPool();
+  const result = await pgPool.query(
+    `SELECT o.*, p.pharmacy_name as pharmacy_name, p.city as pharmacy_city
+     FROM training_opportunities o
+     JOIN pharmacy_details p ON o.pharmacy_id = p.id
+     WHERE o.id = $1 AND o.status != 'deleted'`,
+    [opportunityId]
+  );
+
+  if (result.rows.length === 0) return null;
+
+  const row = result.rows[0];
+  return {
+    id: row.id,
+    slug: row.slug,
+    coordinatorId: row.coordinator_id,
+    pharmacyId: row.pharmacy_id,
+    title: row.title_ar,
+    titleEn: row.title_en || row.title_ar,
+    sector: row.sector,
+    city: row.city,
+    detailedLocation: row.detailed_location_ar,
+    detailedLocationEn: row.detailed_location_en || row.detailed_location_ar,
+    availableSeats: row.available_seats,
+    totalSeats: row.total_seats,
+    shiftType: row.shift_type,
+    focusArea: row.focus_area,
+    scheduleAndHours: row.schedule_and_hours_ar,
+    scheduleAndHoursEn: row.schedule_and_hours_en || row.schedule_and_hours_ar,
+    startDate: row.start_date,
+    endDate: row.end_date,
+    programSummary: row.program_summary_ar,
+    programSummaryEn: row.program_summary_en || row.program_summary_ar,
+    requirements: row.requirements_ar || [],
+    requirementsEn: row.requirements_en || [],
+    status: row.status,
+    createdAt: new Date(row.created_at),
+    updatedAt: new Date(row.updated_at),
+    pharmacy_name: row.pharmacy_name,
+    pharmacy_city: row.pharmacy_city,
+  };
+}
+
 // Coordinator lookups
 export async function getCoordinatorIdByOpportunity(opportunityId: string): Promise<string | null> {
   const pgPool = getPool();
@@ -497,4 +740,14 @@ export async function getCoordinatorIdByOpportunity(opportunityId: string): Prom
     [opportunityId]
   );
   return result.rows.length > 0 ? result.rows[0].coordinator_id : null;
+}
+
+// Generic query function for raw SQL (for complex queries not covered by other functions)
+export async function query(text: string, params: any[] = []): Promise<{ rows: any[]; rowCount: number }> {
+  const pgPool = getPool();
+  const result = await pgPool.query(text, params);
+  return {
+    rows: result.rows,
+    rowCount: result.rowCount ?? 0,
+  };
 }

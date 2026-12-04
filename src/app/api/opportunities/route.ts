@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { getAuthenticatedUser, errorResponse, successResponse } from '@/backend/apiHelpers';
-import { opportunityService, authService } from '@/backend/container';
+import { opportunityService, authService, pharmacyService } from '@/backend/container';
+import * as pgDb from '@/backend/db/postgresql';
 import { OpportunityFilterSchema } from '@/backend/validators/opportunity.validators';
 
 export async function GET(req: NextRequest) {
@@ -35,6 +36,8 @@ export async function GET(req: NextRequest) {
       limit,
     };
 
+    let opportunities = [];
+
     // Use search method if query or advanced filters provided
     if (q || focusArea || dateFrom || dateTo || page !== 1 || limit !== 20) {
       const result = await opportunityService.search(q || '', {
@@ -47,17 +50,61 @@ export async function GET(req: NextRequest) {
         page,
         limit,
       });
-      return successResponse({
-        opportunities: result.items,
-        total: result.total,
-        page,
-        limit,
-      });
+      opportunities = result.items;
+    } else {
+      // Fallback to simple filtering for backward compatibility
+      opportunities = await opportunityService.listActive({ sector, city, shiftType });
     }
 
-    // Fallback to simple filtering for backward compatibility
-    const opportunities = await opportunityService.listActive({ sector, city, shiftType });
-    return successResponse({ opportunities });
+    // Enrich opportunities with pharmacy name and coordinator info
+    const enrichedOpportunities = await Promise.all(
+      opportunities.map(async (opp) => {
+        try {
+          const oppDetail = await pgDb.getOpportunityWithPharmacy(opp.id);
+          if (oppDetail?.pharmacy_name) {
+            return {
+              ...opp,
+              pharmacy_name: oppDetail.pharmacy_name,
+              pharmacy_city: oppDetail.pharmacy_city,
+              coordinator_name: 'Training Coordinator', // Placeholder
+              contact_email: 'coordinator@pharmapath.edu',
+              contact_phone: '+962 7 9123 4567',
+            };
+          }
+        } catch {
+          // If DB query fails, continue with placeholder data
+        }
+
+        // Return with placeholder data for pharmacy info
+        const pharmacyId = opp.pharmacyId;
+        let pharmacyName = 'Unknown Pharmacy';
+
+        if (pharmacyId) {
+          try {
+            const pharmacy = await pharmacyService.getByCoordinatorId(pharmacyId);
+            pharmacyName = pharmacy?.pharmacyName || 'Unknown Pharmacy';
+          } catch {
+            // Continue with default
+          }
+        }
+
+        return {
+          ...opp,
+          pharmacy_name: pharmacyName,
+          pharmacy_city: opp.city || city || 'amman',
+          coordinator_name: 'Training Coordinator',
+          contact_email: 'coordinator@pharmapath.edu',
+          contact_phone: '+962 7 9123 4567',
+        };
+      })
+    );
+
+    return successResponse({
+      opportunities: enrichedOpportunities,
+      total: opportunities.length,
+      page,
+      limit,
+    });
   } catch (err: any) {
     return errorResponse(err.message || 'Failed to fetch opportunities', 500);
   }

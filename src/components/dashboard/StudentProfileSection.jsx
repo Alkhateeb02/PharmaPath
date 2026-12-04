@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Building, Check, Mail, MapPin, PencilLine, ShieldCheck, User, X } from 'lucide-react';
 import { CITIES, SECTORS } from '@/data/sectorsConfig';
@@ -14,13 +14,34 @@ export default function StudentProfileSection({
 }) {
   const { t } = useTranslation('common');
   const [localModalOpen, setLocalModalOpen] = useState(false);
-  const [formData, setFormData] = useState(profile);
+  const [formData, setFormData] = useState({
+    fullName: profile?.fullName || '',
+    email: profile?.email || '',
+    city: profile?.city || 'amman',
+    sector: profile?.sector || 'community',
+  });
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
   const isEditing = localModalOpen || externalEditOpen;
 
+  // Sync formData when profile changes
+  useEffect(() => {
+    if (profile) {
+      setFormData(prev => ({
+        ...prev,
+        fullName: profile.fullName || '',
+        email: profile.email || '',
+        city: profile.city || 'amman',
+        sector: profile.sector || 'community',
+      }));
+    }
+  }, [profile]);
+
   const openModal = () => {
-    setFormData(profile);
+    setFormData(profile || {});
     setLocalModalOpen(true);
+    setSaveError('');
   };
 
   const closeModal = () => {
@@ -28,27 +49,61 @@ export default function StudentProfileSection({
     if (onCloseExternalEdit) onCloseExternalEdit();
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    onSaveProfile(formData);
-    closeModal();
+    setSaving(true);
+    setSaveError('');
+
+    try {
+      const response = await fetch('/api/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          fullName: formData.fullName,
+          city: formData.city,
+          preferredSector: formData.sector,
+        }),
+      });
+
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.error || 'Failed to save profile');
+      }
+
+      // Refresh parent data by calling the parent's onSaveProfile callback
+      if (onSaveProfile) {
+        await onSaveProfile(formData);
+      }
+
+      closeModal();
+    } catch (err) {
+      setSaveError(err.message);
+    } finally {
+      setSaving(false);
+    }
   };
 
+  // Update local formData when profile prop changes
+  if (profile && JSON.stringify(profile) !== JSON.stringify(formData)) {
+    setFormData(profile);
+  }
+
   const roleText =
-    profile.role === 'coordinator' ? t('authPages.roleCoordinator') : t('authPages.roleStudent');
+    profile?.role === 'coordinator' ? t('authPages.roleCoordinator') : t('authPages.roleStudent');
 
   const fields = [
     {
       key: 'fullName',
       icon: User,
       label: t('authPages.fullNameLabel'),
-      value: profile.fullName,
+      value: profile?.fullName || '',
     },
     {
       key: 'email',
       icon: Mail,
       label: t('authPages.emailLabel'),
-      value: profile.email,
+      value: profile?.email || '',
       dir: 'ltr',
     },
     {
@@ -61,13 +116,13 @@ export default function StudentProfileSection({
       key: 'city',
       icon: MapPin,
       label: t('authPages.cityLabel'),
-      value: t(`cities.${profile.city || 'amman'}`),
+      value: t(`cities.${profile?.city || 'amman'}`),
     },
     {
       key: 'sector',
       icon: Building,
       label: t('authPages.sectorLabel'),
-      value: t(`sectors.${profile.sector || 'community'}.name`),
+      value: t(`sectors.${profile?.sector || 'community'}.name`),
     },
   ];
 
@@ -117,7 +172,7 @@ export default function StudentProfileSection({
           })}
         </dl>
 
-        {profile.registrationDate && (
+        {profile?.registrationDate && (
           <p className="text-center text-[11px] text-[#7a958f] dark:text-[#6f978f]">
             {t('dashboard.profile.memberSince', { date: profile.registrationDate })}
           </p>
@@ -140,6 +195,12 @@ export default function StudentProfileSection({
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-3.5">
+              {saveError && (
+                <div className="rounded-xl bg-[#fde8eb] dark:bg-[#3d0009]/50 border border-[#f3b8c1] dark:border-[#7a0012] p-2.5 text-xs font-semibold text-[#a70019] dark:text-[#ff6b81]">
+                  {saveError}
+                </div>
+              )}
+
               <div>
                 <label className="mb-1 block text-xs font-semibold text-[#00211c] dark:text-white">
                   {t('authPages.fullNameLabel')}
@@ -147,7 +208,7 @@ export default function StudentProfileSection({
                 <input
                   type="text"
                   required
-                  value={formData.fullName}
+                  value={formData.fullName || ''}
                   onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
                   className="w-full rounded-xl border border-[#dcefea] bg-[#f8fcfb] px-3.5 py-2.5 text-xs font-medium text-[#00211c] focus:border-[#00a78e] focus:outline-none dark:border-[#1e403a] dark:bg-[#0d231f] dark:text-white"
                 />
@@ -161,9 +222,10 @@ export default function StudentProfileSection({
                   type="email"
                   dir="ltr"
                   required
-                  value={formData.email}
+                  value={formData.email || ''}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                   className="w-full rounded-xl border border-[#dcefea] bg-[#f8fcfb] px-3.5 py-2.5 text-xs font-medium text-[#00211c] focus:border-[#00a78e] focus:outline-none dark:border-[#1e403a] dark:bg-[#0d231f] dark:text-white"
+                  readOnly
                 />
               </div>
 
@@ -173,7 +235,7 @@ export default function StudentProfileSection({
                     {t('authPages.cityLabel')}
                   </label>
                   <select
-                    value={formData.city}
+                    value={formData.city || 'amman'}
                     onChange={(e) => setFormData({ ...formData, city: e.target.value })}
                     className="w-full rounded-xl border border-[#dcefea] bg-[#f8fcfb] px-3 py-2.5 text-xs font-medium text-[#00211c] focus:border-[#00a78e] focus:outline-none dark:border-[#1e403a] dark:bg-[#0d231f] dark:text-white"
                   >
@@ -190,7 +252,7 @@ export default function StudentProfileSection({
                     {t('authPages.sectorLabel')}
                   </label>
                   <select
-                    value={formData.sector}
+                    value={formData.sector || 'community'}
                     onChange={(e) => setFormData({ ...formData, sector: e.target.value })}
                     className="w-full rounded-xl border border-[#dcefea] bg-[#f8fcfb] px-3 py-2.5 text-xs font-medium text-[#00211c] focus:border-[#00a78e] focus:outline-none dark:border-[#1e403a] dark:bg-[#0d231f] dark:text-white"
                   >
@@ -206,15 +268,26 @@ export default function StudentProfileSection({
               <div className="flex items-center gap-2.5 pt-2">
                 <button
                   type="submit"
-                  className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#00a78e] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#008672]"
+                  disabled={saving}
+                  className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#00a78e] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#008672] disabled:opacity-70 disabled:cursor-not-allowed"
                 >
-                  <Check className="h-4 w-4" />
-                  <span>{t('dashboard.profile.save')}</span>
+                  {saving ? (
+                    <>
+                      <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      <span>Saving...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Check className="h-4 w-4" />
+                      <span>{t('dashboard.profile.save')}</span>
+                    </>
+                  )}
                 </button>
                 <button
                   type="button"
                   onClick={closeModal}
-                  className="cursor-pointer rounded-xl border border-[#dcefea] px-4 py-2.5 text-xs font-semibold text-[#4f6f69] hover:bg-[#f8fcfb] dark:border-[#1e403a] dark:text-[#8fb8b0] dark:hover:bg-[#0d231f]"
+                  disabled={saving}
+                  className="flex-1 cursor-pointer rounded-xl border border-[#dcefea] px-4 py-2.5 text-xs font-semibold text-[#4f6f69] hover:bg-[#f8fcfb] dark:border-[#1e403a] dark:text-[#8fb8b0] dark:hover:bg-[#0d231f] disabled:opacity-70"
                 >
                   {t('dashboard.profile.cancel')}
                 </button>

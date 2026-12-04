@@ -103,8 +103,14 @@ export class OpportunityService {
 
   async listActive(filters?: { sector?: string; city?: string; shiftType?: string }): Promise<OpportunityEntity[]> {
     if (this.useDb) {
-      // For DB mode, we'd need to implement filtering in the repository
-      // For now, fall back to in-memory
+      // Get all active opportunities from DB, then filter
+      const allActive = await pgDb.listActiveOpportunities();
+      return allActive.filter((opp) => {
+        if (filters?.sector && opp.sector !== filters.sector) return false;
+        if (filters?.city && opp.city !== filters.city) return false;
+        if (filters?.shiftType && opp.shiftType !== filters.shiftType) return false;
+        return true;
+      });
     }
     return Array.from(this.opportunities.values()).filter((opp) => {
       if (opp.status !== 'active') return false;
@@ -119,9 +125,8 @@ export class OpportunityService {
    * List all opportunities owned by a coordinator
    */
   async listByCoordinator(coordinatorId: string, filters?: { status?: 'active' | 'archived' | 'deleted' }): Promise<OpportunityEntity[]> {
-    // First, sync from DB if needed
     if (this.useDb) {
-      // For now, rely on in-memory or implement bulk fetch
+      return await pgDb.listOpportunitiesByCoordinator(coordinatorId, filters);
     }
     return Array.from(this.opportunities.values()).filter((opp) => {
       if (opp.coordinatorId !== coordinatorId) return false;
@@ -143,6 +148,20 @@ export class OpportunityService {
     page?: number;
     limit?: number;
   } = {}): Promise<{ items: OpportunityEntity[]; total: number }> {
+    if (this.useDb) {
+      return await pgDb.searchOpportunitysWithFilters({
+        query,
+        sector: filters.sector,
+        city: filters.city,
+        shiftType: filters.shiftType,
+        focusArea: filters.focusArea,
+        dateFrom: filters.dateFrom,
+        dateTo: filters.dateTo,
+        page: filters.page,
+        limit: filters.limit,
+      });
+    }
+
     const page = filters.page || 1;
     const limit = filters.limit || 20;
     const offset = (page - 1) * limit;

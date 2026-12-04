@@ -2,12 +2,15 @@
 
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
-import { ArrowUpLeft, ArrowUpRight, Building2, CalendarDays, Clock, Mail, MapPin, Phone } from 'lucide-react';
+import { ArrowUpLeft, ArrowUpRight, Building2, CalendarDays, MapPin, Phone, Mail } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageProvider';
 import DashboardCard from './DashboardCard';
 
 const WEEKDAYS_AR = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const WEEKDAYS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+// Default active weekdays (all weekdays, no weekends)
+const DEFAULT_ACTIVE_WEEKDAYS = [1, 2, 3, 4, 5]; // Mon-Fri
 
 export default function AcceptedPharmacySection({ placement }) {
   const { t } = useTranslation('common');
@@ -16,6 +19,27 @@ export default function AcceptedPharmacySection({ placement }) {
   const ExternalArrow = isRTL ? ArrowUpLeft : ArrowUpRight;
   const weekdays = language === 'en' ? WEEKDAYS_EN : WEEKDAYS_AR;
 
+  // Handle case when no placement is accepted
+  if (!placement || !placement.id) {
+    return (
+      <DashboardCard
+        title={t('dashboard.pharmacy.title')}
+        description={t('dashboard.pharmacy.desc')}
+        className="h-full"
+        bodyClassName="flex flex-col justify-between gap-4"
+      >
+        <div className="text-center py-8 text-gray-600 dark:text-gray-400">
+          <Building2 className="h-8 w-8 mx-auto mb-2 text-teal-600" />
+          <p className="text-xs">{language === 'ar' ? 'لم تقم بتأكيد أي فرصة تدريب بعد' : 'No training opportunity accepted yet'}</p>
+          <p className="text-xs mt-1">{language === 'ar' ? 'انتقل إلى فرص التدريب للتقديم' : 'Browse opportunities to apply'}</p>
+        </div>
+      </DashboardCard>
+    );
+  }
+
+  // Extract fields with fallbacks
+  const activeWeekdays = placement.activeWeekdays || DEFAULT_ACTIVE_WEEKDAYS;
+
   return (
     <DashboardCard
       title={t('dashboard.pharmacy.title')}
@@ -23,7 +47,7 @@ export default function AcceptedPharmacySection({ placement }) {
       action={
         <Link
           href={`/opportunities/${placement.id}`}
-          className="inline-flex items-center gap-1 rounded-lg border border-[#dcefea] bg-[#f8fcfb] px-2.5 py-1 text-xs font-medium text-[#007a68] transition-colors hover:border-[#00a78e] hover:text-[#00a78e] dark:border-[#1e403a] dark:bg-[#0d231f] dark:text-[#5fd3bf]"
+          className="inline-flex items-center gap-1 rounded-lg border border-green-100 bg-green-50 px-2.5 py-1 text-xs font-medium text-teal-600 transition-colors hover:border-teal-500 hover:text-teal-500 dark:border-emerald-700 dark:bg-emerald-900 dark:text-teal-400"
         >
           <span>{t('dashboard.pharmacy.viewAd')}</span>
           <ExternalArrow className="h-3.5 w-3.5" />
@@ -34,20 +58,20 @@ export default function AcceptedPharmacySection({ placement }) {
     >
       {/* Pharmacy Identity & Details */}
       <div className="space-y-3.5">
-        <div className="flex items-start justify-between gap-3 rounded-xl border border-[#dcefea] bg-[#f8fcfb] p-3.5 dark:border-[#16332d] dark:bg-[#0d231f]">
+        <div className="flex items-start justify-between gap-3 rounded-xl border border-green-100 bg-green-50 p-3.5 dark:border-emerald-700 dark:bg-emerald-900">
           <div className="flex items-start gap-3 min-w-0">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#00a78e] text-white">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-600 text-white">
               <Building2 className="h-5 w-5" />
             </span>
             <div className="min-w-0">
-              <h3 className="truncate text-sm font-bold text-[#00211c] dark:text-white sm:text-[15px]">
-                {pick(placement.pharmacyName)}
+              <h3 className="truncate text-sm font-bold text-teal-900 dark:text-white sm:text-[15px]">
+                {pick(placement.pharmacyName) || 'N/A'}
               </h3>
-              <p className="mt-0.5 truncate text-xs text-[#4f6f69] dark:text-[#8fb8b0]">{pick(placement.branch)}</p>
+              <p className="mt-0.5 truncate text-xs text-gray-500 dark:text-gray-400">{pick(placement.branch) || 'N/A'}</p>
             </div>
           </div>
-          <span className="shrink-0 rounded-full border border-[#f3b8c1] bg-[#fde8eb]/75 px-2.5 py-0.5 text-[11px] font-semibold text-[#7a0012] dark:border-[#7a0012]/50 dark:bg-[#3d0009]/30 dark:text-[#ff6b81]">
-            {t(`sectors.${placement.sector}.short`)}
+          <span className="shrink-0 rounded-full border border-pink-200 bg-pink-100/75 px-2.5 py-0.5 text-[11px] font-semibold text-[#7a0012] dark:border-pink-600/50 dark:bg-pink-800/30 dark:text-pink-400">
+            {t(`sectors.${placement.sector}.short`) || 'N/A'}
           </span>
         </div>
 
@@ -58,17 +82,17 @@ export default function AcceptedPharmacySection({ placement }) {
             <div className="min-w-0">
               <p className="text-[11px] text-[#4f6f69] dark:text-[#8fb8b0]">{t('dashboard.pharmacy.location')}</p>
               <p className="mt-0.5 text-xs font-semibold leading-snug text-[#00211c] dark:text-white">
-                {pick(placement.location)}
+                {pick(placement.location) || 'N/A'}
               </p>
             </div>
           </div>
 
           <div className="flex items-start gap-2.5 rounded-xl border border-[#eef7f5] bg-white p-3 dark:border-[#16332d] dark:bg-[#0b1e1b]">
-            <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#00a78e]" />
+            <Phone className="mt-0.5 h-4 w-4 shrink-0 text-teal-600" />
             <div className="min-w-0">
-              <p className="text-[11px] text-[#4f6f69] dark:text-[#8fb8b0]">{t('dashboard.pharmacy.time')}</p>
+              <p className="text-[11px] text-[#4f6f69] dark:text-[#8fb8b0]">{t('dashboard.pharmacy.phone')}</p>
               <p className="mt-0.5 text-xs font-semibold leading-snug text-[#00211c] dark:text-white">
-                {pick(placement.trainingTime)}
+                {pick(placement.coordinator?.phone) || 'N/A'}
               </p>
             </div>
           </div>
@@ -78,21 +102,21 @@ export default function AcceptedPharmacySection({ placement }) {
         <div className="rounded-xl border border-[#eef7f5] bg-white p-3 dark:border-[#16332d] dark:bg-[#0b1e1b]">
           <div className="mb-2 flex items-center justify-between gap-2 text-xs">
             <span className="inline-flex items-center gap-1.5 font-medium text-[#4f6f69] dark:text-[#8fb8b0]">
-              <CalendarDays className="h-3.5 w-3.5 text-[#00a78e]" />
+              <CalendarDays className="h-3.5 w-3.5 text-teal-600" />
               {t('dashboard.pharmacy.days')}
             </span>
-            <span className="font-semibold text-[#00211c] dark:text-white">{pick(placement.trainingDays)}</span>
+            <span className="font-semibold text-[#00211c] dark:text-white">{pick(placement.trainingDays) || 'N/A'}</span>
           </div>
           <div className="grid grid-cols-7 gap-1">
             {weekdays.map((day, idx) => {
-              const active = placement.activeWeekdays.includes(idx);
+              const active = activeWeekdays.includes(idx);
               return (
                 <span
                   key={day}
                   className={`flex h-7 items-center justify-center rounded-lg text-[11px] font-medium ${
                     active
-                      ? 'bg-[#eef8f6] font-semibold text-[#007a68] border border-[#cdebe5] dark:bg-[#10291f] dark:text-[#5fd3bf] dark:border-[#1e403a]'
-                      : 'bg-[#f8faf9] text-[#8aa39e] dark:bg-[#0d201d] dark:text-[#52736d]'
+                      ? 'bg-[#eef8f6] font-semibold text-teal-600 border border-[#cdebe5] dark:bg-[#10291f] dark:text-teal-400 dark:border-emerald-700'
+                      : 'bg-[#f8faf9] text-gray-500 dark:bg-[#0d201d] dark:text-gray-400'
                   }`}
                 >
                   {day}
@@ -108,22 +132,22 @@ export default function AcceptedPharmacySection({ placement }) {
         <div className="min-w-0">
           <p className="text-[11px] text-[#4f6f69] dark:text-[#8fb8b0]">{t('dashboard.pharmacy.coordinator')}</p>
           <p className="truncate text-xs font-semibold text-[#00211c] dark:text-white">
-            {pick(placement.coordinator.name)}
+            {pick(placement.coordinator?.name) || 'N/A'}
           </p>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:shrink-0">
           <a
-            href={`tel:${placement.coordinator.phone.replace(/\s+/g, '')}`}
-            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-[#dcefea] bg-[#f8fcfb] px-3 text-xs font-medium text-[#00211c] transition-colors hover:border-[#00a78e] dark:border-[#1e403a] dark:bg-[#0d231f] dark:text-white"
+            href={`tel:${(placement.coordinator?.phone || '').replace(/\s+/g, '') || 'n/a'}`}
+            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-green-100 bg-green-50 px-3 text-xs font-medium text-[#00211c] transition-colors hover:border-teal-500 dark:border-emerald-700 dark:bg-emerald-900 dark:text-white"
           >
-            <Phone className="h-3.5 w-3.5 text-[#00a78e]" />
+            <Phone className="h-3.5 w-3.5 text-teal-600" />
             <span>{t('dashboard.pharmacy.call')}</span>
           </a>
           <a
-            href={`mailto:${placement.coordinator.email}`}
-            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-[#dcefea] bg-[#f8fcfb] px-3 text-xs font-medium text-[#007a68] transition-colors hover:border-[#00a78e] hover:bg-[#eef8f6] dark:border-[#1e403a] dark:bg-[#0d231f] dark:text-[#5fd3bf]"
+            href={`mailto:${placement.coordinator?.email || 'n/a'}`}
+            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-green-100 bg-green-50 px-3 text-xs font-medium text-teal-600 transition-colors hover:border-teal-500 hover:bg-[#eef8f6] dark:border-emerald-700 dark:bg-emerald-900 dark:text-teal-400"
           >
-            <Mail className="h-3.5 w-3.5 text-[#00a78e]" />
+            <Mail className="h-3.5 w-3.5 text-teal-600" />
             <span>{t('dashboard.pharmacy.email')}</span>
           </a>
         </div>

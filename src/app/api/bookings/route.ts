@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { getAuthenticatedUser, errorResponse, successResponse } from '@/backend/apiHelpers';
-import { applicationService } from '@/backend/container';
+import { applicationService, pharmacyService } from '@/backend/container';
+import * as pgDb from '@/backend/db/postgresql';
 import { checkRateLimit } from '@/backend/security/rateLimiter';
 
 export async function GET(req: NextRequest) {
@@ -20,7 +21,47 @@ export async function GET(req: NextRequest) {
   }
 
   const bookings = await applicationService.listByStudent(auth.user.userId);
-  return successResponse({ bookings }, 200, auth.renewedToken);
+
+  // Enrich bookings with opportunity and pharmacy details
+  const enrichedBookings = await Promise.all(bookings.map(async (booking) => {
+    // Try to get opportunity details from database
+    const oppDetails = await pgDb.getOpportunityWithPharmacy(booking.opportunityId);
+
+    // Get pharmacy name from pharmacy service
+    let pharmacyName = 'Unknown Pharmacy';
+    if (oppDetails?.pharmacyId) {
+      const pharmacy = await pharmacyService.getByCoordinatorId(oppDetails.pharmacyId);
+      pharmacyName = pharmacy?.pharmacyName || 'Unknown Pharmacy';
+    }
+
+    return {
+      id: booking.id,
+      opportunityId: booking.opportunityId,
+      pharmacyName: pharmacyName,
+      pharmacyId: oppDetails?.pharmacyId || null,
+      sector: oppDetails?.sector || 'community',
+      city: oppDetails?.city || oppDetails?.pharmacy_city || 'amman',
+      branch: oppDetails?.detailedLocationEn,
+      location: oppDetails?.detailedLocationEn,
+      trainingDays: oppDetails?.scheduleAndHoursEn,
+      trainingTime: oppDetails?.shiftType,
+      schedule: { en: oppDetails?.scheduleAndHoursEn || 'N/A', ar: 'N/A' },
+      status: booking.status,
+      decisionNote: booking.decisionNote,
+      createdAt: booking.appliedAt,
+      decidedAt: booking.decidedAt,
+      startAt: oppDetails?.startDate,
+      endAt: oppDetails?.endDate,
+      availableSeats: oppDetails?.availableSeats,
+      totalSeats: oppDetails?.totalSeats,
+      note: { ar: booking.studentNote || 'No notes', en: booking.studentNote || 'No notes' },
+      studentUniversity: booking.studentUniversity,
+      studentAcademicYear: booking.studentAcademicYear,
+      studentPhone: booking.studentPhone,
+    };
+  }));
+
+  return successResponse({ bookings: enrichedBookings }, 200, auth.renewedToken);
 }
 
 export async function POST(req: NextRequest) {

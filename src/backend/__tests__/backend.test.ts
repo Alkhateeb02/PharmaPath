@@ -236,7 +236,7 @@ describe('PharmaPath Backend Suite', () => {
       expect((await opportunityService.getById(opp1.id))?.availableSeats).toBe(1); // 2 -> 1
 
       // Verify app2 was automatically canceled
-      const studentApps = applicationService.listByStudent('student-1');
+      const studentApps = await applicationService.listByStudent('student-1');
       const foundApp2 = studentApps.find((a) => a.id === app2.id);
       expect(foundApp2?.status).toBe('canceled');
     });

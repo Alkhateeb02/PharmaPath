@@ -2,9 +2,8 @@
 
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
-import { Compass, GraduationCap, LogOut, PencilLine } from 'lucide-react';
+import { Compass, GraduationCap, PencilLine } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageProvider';
-import { setUserRegistered } from '@/data/studentDashboardData';
 
 export default function DashboardHeader({ profile, onEditProfile }) {
   const { t } = useTranslation('common');
@@ -46,7 +45,7 @@ export default function DashboardHeader({ profile, onEditProfile }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-2 sm:flex sm:items-center sm:shrink-0">
+      <div className="flex gap-2 sm:shrink-0">
         <Link
           href="/opportunities"
           className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#00a78e] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#008672] sm:px-4 sm:text-sm"
@@ -59,24 +58,8 @@ export default function DashboardHeader({ profile, onEditProfile }) {
           onClick={onEditProfile}
           className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#dcefea] bg-[#f8fcfb] px-3.5 text-xs font-semibold text-[#00211c] transition-colors hover:border-[#00a78e] hover:bg-[#eef8f6] dark:border-[#1e403a] dark:bg-[#0d231f] dark:text-white dark:hover:border-[#00a78e] sm:px-4 sm:text-sm"
         >
-          <PencilLine className="h-4 w-4 shrink-0 text-[#00a78e]" />
+          <PencilLine className="h-3.5 w-3.5 text-[#00a78e]" />
           <span className="truncate">{t('dashboard.actions.edit')}</span>
-        </button>
-        <button
-          type="button"
-          onClick={async () => {
-            try {
-              await fetch('/api/auth/logout', { method: 'POST' });
-            } catch (e) {
-              // Ignore network errors on logout
-            }
-            setUserRegistered(false);
-            window.location.href = '/auth/login';
-          }}
-          className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#dcefea] bg-white px-3.5 text-xs font-medium text-[#4f6f69] transition-colors hover:border-[#e36478] hover:bg-[#fde8eb]/40 hover:text-[#7a0012] dark:border-[#1e403a] dark:bg-[#0b1e1b] dark:text-[#8fb8b0] dark:hover:border-[#7a0012]/60 dark:hover:text-[#ff6b81] sm:px-4 sm:text-sm"
-        >
-          <LogOut className="h-4 w-4 shrink-0 rtl:-scale-x-100" />
-          <span className="truncate">{t('dashboard.actions.logout')}</span>
         </button>
       </div>
     </div>

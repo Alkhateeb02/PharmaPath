@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
     return errorResponse('Forbidden: Coordinator access required', 403);
   }
 
-  const profile = pharmacyService.getByCoordinatorId(auth.user.userId);
+  const profile = await pharmacyService.getByCoordinatorId(auth.user.userId);
   return successResponse({ pharmacy: profile }, 200, auth.renewedToken);
 }
 
