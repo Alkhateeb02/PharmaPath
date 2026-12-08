@@ -1,9 +1,11 @@
-<!-- BEGIN:nextjs-agent-rules -->
+# Project Agent Rules (Next.js + TypeScript)
 
-## This is NOT the Next.js you know
+## Stack & Conventions
+- Framework: Next.js (App Router preferred; default to React Server Components)
+- Language: TypeScript in strict mode (no `any`, no `@ts-ignore`, explicit return types on exported functions)
+- Validation: Validate all external inputs and Server Action payloads with Zod
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
-
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
-
-<!-- END:nextjs-agent-rules -->
+## Efficiency & Output Rules
+- Read only targeted line ranges for files over 150 lines; use search before opening files.
+- Keep responses concise: state modified files and verification commands without filler.
+- Always run type-checking (`npx tsc --noEmit`) after TypeScript edits.

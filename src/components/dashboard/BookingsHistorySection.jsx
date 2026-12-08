@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
 import { ArrowUpLeft, ArrowUpRight, Calendar, CheckCircle2, Clock3, Inbox, XCircle } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageProvider';
+import { CITIES, SECTORS } from '@/data/sectorsConfig';
 import DashboardCard from './DashboardCard';
 
 const STATUS_STYLE = {
@@ -118,7 +119,8 @@ export default function BookingsHistorySection({ bookings }) {
                       <td className="px-4 py-3.5 align-top">
                         <p className="font-bold text-[#00211c] dark:text-white">{pick(item.pharmacyName)}</p>
                         <p className="mt-0.5 text-[11px] text-[#4f6f69] dark:text-[#8fb8b0]">
-                          {t(`sectors.${item.sector}.short`)} · {t(`cities.${item.city}`)}
+                          {pick(SECTORS.find((s) => s.id === item.sector)?.shortLabel) || item.sector} ·{' '}
+                          {pick(CITIES.find((c) => c.id === item.city)?.label) || item.city}
                         </p>
                         {item.note && (
                           <p className="mt-1 line-clamp-1 text-[11px] text-[#6b8782] dark:text-[#6f978f]">
@@ -132,7 +134,7 @@ export default function BookingsHistorySection({ bookings }) {
                         </p>
                         <p className="mt-0.5 text-[11px] text-[#4f6f69] dark:text-[#8fb8b0]">{pick(item.schedule)}</p>
                       </td>
-                      <td className="px-3 py-3.5 align-top tabular-nums text-[#4f6f69] dark:text-[#8fb8b0]" dir="ltr">
+                      <td className="px-3 py-3.5 align-top whitespace-nowrap tabular-nums text-[#4f6f69] dark:text-[#8fb8b0]" dir="ltr">
                         {item.bookingDate}
                       </td>
                       <td className="px-3 py-3.5 align-top">

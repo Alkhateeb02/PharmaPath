@@ -4,13 +4,25 @@ import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
 import { ArrowUpLeft, ArrowUpRight, Building2, CalendarDays, MapPin, Phone, Mail } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageProvider';
+import { SECTORS } from '@/data/sectorsConfig';
 import DashboardCard from './DashboardCard';
 
 const WEEKDAYS_AR = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const WEEKDAYS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-// Default active weekdays (all weekdays, no weekends)
-const DEFAULT_ACTIVE_WEEKDAYS = [1, 2, 3, 4, 5]; // Mon-Fri
+function parseActiveWeekdays(scheduleText) {
+  const text = String(scheduleText || '').toLowerCase();
+  if ((text.includes('saturday') || text.includes('السبت')) && (text.includes('thursday') || text.includes('الخميس'))) {
+    return [6, 0, 1, 2, 3, 4]; // Sat - Thu
+  }
+  if ((text.includes('sunday') || text.includes('الأحد')) && (text.includes('thursday') || text.includes('الخميس'))) {
+    return [0, 1, 2, 3, 4]; // Sun - Thu
+  }
+  if (text.includes('weekend') || text.includes('نهاية الأسبوع') || text.includes('friday') || text.includes('الجمعة')) {
+    return [6, 0, 1, 2, 3, 4, 5];
+  }
+  return [0, 1, 2, 3, 4]; // Default Sun - Thu
+}
 
 export default function AcceptedPharmacySection({ placement }) {
   const { t } = useTranslation('common');
@@ -37,8 +49,11 @@ export default function AcceptedPharmacySection({ placement }) {
     );
   }
 
-  // Extract fields with fallbacks
-  const activeWeekdays = placement.activeWeekdays || DEFAULT_ACTIVE_WEEKDAYS;
+  const trainingDaysText = pick(placement.trainingDays) || pick(placement.schedule) || '';
+  const activeWeekdays = placement.activeWeekdays || parseActiveWeekdays(trainingDaysText);
+  const sectorObj = SECTORS.find((s) => s.id === placement.sector);
+  const phoneStr = pick(placement.coordinator?.phone) || '';
+  const emailStr = placement.coordinator?.email || '';
 
   return (
     <DashboardCard
@@ -71,7 +86,7 @@ export default function AcceptedPharmacySection({ placement }) {
             </div>
           </div>
           <span className="shrink-0 rounded-full border border-pink-200 bg-pink-100/75 px-2.5 py-0.5 text-[11px] font-semibold text-[#7a0012] dark:border-pink-600/50 dark:bg-pink-800/30 dark:text-pink-400">
-            {t(`sectors.${placement.sector}.short`) || 'N/A'}
+            {pick(sectorObj?.shortLabel) || placement.sector || 'N/A'}
           </span>
         </div>
 
@@ -91,8 +106,8 @@ export default function AcceptedPharmacySection({ placement }) {
             <Phone className="mt-0.5 h-4 w-4 shrink-0 text-teal-600" />
             <div className="min-w-0">
               <p className="text-[11px] text-[#4f6f69] dark:text-[#8fb8b0]">{t('dashboard.pharmacy.phone')}</p>
-              <p className="mt-0.5 text-xs font-semibold leading-snug text-[#00211c] dark:text-white">
-                {pick(placement.coordinator?.phone) || 'N/A'}
+              <p className="mt-0.5 text-xs font-semibold leading-snug text-[#00211c] dark:text-white" dir="ltr">
+                {phoneStr || 'N/A'}
               </p>
             </div>
           </div>
@@ -136,20 +151,34 @@ export default function AcceptedPharmacySection({ placement }) {
           </p>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:shrink-0">
-          <a
-            href={`tel:${(placement.coordinator?.phone || '').replace(/\s+/g, '') || 'n/a'}`}
-            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-green-100 bg-green-50 px-3 text-xs font-medium text-[#00211c] transition-colors hover:border-teal-500 dark:border-emerald-700 dark:bg-emerald-900 dark:text-white"
-          >
-            <Phone className="h-3.5 w-3.5 text-teal-600" />
-            <span>{t('dashboard.pharmacy.call')}</span>
-          </a>
-          <a
-            href={`mailto:${placement.coordinator?.email || 'n/a'}`}
-            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-green-100 bg-green-50 px-3 text-xs font-medium text-teal-600 transition-colors hover:border-teal-500 hover:bg-[#eef8f6] dark:border-emerald-700 dark:bg-emerald-900 dark:text-teal-400"
-          >
-            <Mail className="h-3.5 w-3.5 text-teal-600" />
-            <span>{t('dashboard.pharmacy.email')}</span>
-          </a>
+          {phoneStr ? (
+            <a
+              href={`tel:${phoneStr.replace(/\s+/g, '')}`}
+              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-green-100 bg-green-50 px-3 text-xs font-medium text-[#00211c] transition-colors hover:border-teal-500 dark:border-emerald-700 dark:bg-emerald-900 dark:text-white"
+            >
+              <Phone className="h-3.5 w-3.5 text-teal-600" />
+              <span>{t('dashboard.pharmacy.call')}</span>
+            </a>
+          ) : (
+            <span className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-gray-200 bg-gray-50 px-3 text-xs font-medium text-gray-400 dark:border-gray-700 dark:bg-gray-800">
+              <Phone className="h-3.5 w-3.5" />
+              <span>{t('dashboard.pharmacy.call')}</span>
+            </span>
+          )}
+          {emailStr ? (
+            <a
+              href={`mailto:${emailStr}`}
+              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-green-100 bg-green-50 px-3 text-xs font-medium text-teal-600 transition-colors hover:border-teal-500 hover:bg-[#eef8f6] dark:border-emerald-700 dark:bg-emerald-900 dark:text-teal-400"
+            >
+              <Mail className="h-3.5 w-3.5 text-teal-600" />
+              <span>{t('dashboard.pharmacy.email')}</span>
+            </a>
+          ) : (
+            <span className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-gray-200 bg-gray-50 px-3 text-xs font-medium text-gray-400 dark:border-gray-700 dark:bg-gray-800">
+              <Mail className="h-3.5 w-3.5" />
+              <span>{t('dashboard.pharmacy.email')}</span>
+            </span>
+          )}
         </div>
       </div>
     </DashboardCard>

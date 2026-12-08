@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -20,6 +20,12 @@ export default function LoginScreen() {
   const [errorMsg, setErrorMsg] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    setSubmitted(false);
+    setErrorMsg('');
+    setLoading(false);
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -52,11 +58,10 @@ export default function LoginScreen() {
       setSubmitted(true);
       setUserRegistered(true);
 
-      setTimeout(() => {
-        router.push(role === 'coordinator' ? '/pharmacy-dashboard' : '/dashboard');
-      }, 500);
+      router.push(role === 'coordinator' ? '/pharmacy-dashboard' : '/dashboard');
     } catch (err) {
       setErrorMsg(err.message || 'Invalid credentials. Please try again.');
+    } finally {
       setLoading(false);
     }
   };
@@ -241,7 +246,15 @@ export default function LoginScreen() {
                   {loading ? (
                     <>
                       <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      <span>جاري الدخول إلى لوحة الطالب...</span>
+                      <span>
+                        {role === 'coordinator'
+                          ? t('authPages.signingInCoordinator', {
+                              defaultValue: 'جاري الدخول إلى لوحة الصيدلية...',
+                            })
+                          : t('authPages.signingInStudent', {
+                              defaultValue: 'جاري الدخول إلى لوحة الطالب...',
+                            })}
+                      </span>
                     </>
                   ) : (
                     <span>{t('authPages.loginSubmit')}</span>

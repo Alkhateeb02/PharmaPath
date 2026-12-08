@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Building, Check, Mail, MapPin, PencilLine, ShieldCheck, User, X } from 'lucide-react';
 import { CITIES, SECTORS } from '@/data/sectorsConfig';
+import { useLanguage } from '@/context/LanguageProvider';
 import DashboardCard from './DashboardCard';
 
 export default function StudentProfileSection({
@@ -13,6 +14,7 @@ export default function StudentProfileSection({
   onCloseExternalEdit,
 }) {
   const { t } = useTranslation('common');
+  const { pick } = useLanguage();
   const [localModalOpen, setLocalModalOpen] = useState(false);
   const [formData, setFormData] = useState({
     fullName: profile?.fullName || '',
@@ -25,18 +27,17 @@ export default function StudentProfileSection({
 
   const isEditing = localModalOpen || externalEditOpen;
 
-  // Sync formData when profile changes
+  // Sync formData when profile changes or external edit modal opens
   useEffect(() => {
     if (profile) {
-      setFormData(prev => ({
-        ...prev,
+      setFormData({
         fullName: profile.fullName || '',
         email: profile.email || '',
         city: profile.city || 'amman',
         sector: profile.sector || 'community',
-      }));
+      });
     }
-  }, [profile]);
+  }, [profile, externalEditOpen]);
 
   const openModal = () => {
     setFormData(profile || {});
@@ -84,11 +85,6 @@ export default function StudentProfileSection({
     }
   };
 
-  // Update local formData when profile prop changes
-  if (profile && JSON.stringify(profile) !== JSON.stringify(formData)) {
-    setFormData(profile);
-  }
-
   const roleText =
     profile?.role === 'coordinator' ? t('authPages.roleCoordinator') : t('authPages.roleStudent');
 
@@ -116,13 +112,13 @@ export default function StudentProfileSection({
       key: 'city',
       icon: MapPin,
       label: t('authPages.cityLabel'),
-      value: t(`cities.${profile?.city || 'amman'}`),
+      value: pick(CITIES.find((c) => c.id === (profile?.city || 'amman'))?.label) || profile?.city || 'amman',
     },
     {
       key: 'sector',
       icon: Building,
       label: t('authPages.sectorLabel'),
-      value: t(`sectors.${profile?.sector || 'community'}.name`),
+      value: pick(SECTORS.find((s) => s.id === (profile?.sector || 'community'))?.label) || profile?.sector || 'community',
     },
   ];
 
@@ -239,9 +235,9 @@ export default function StudentProfileSection({
                     onChange={(e) => setFormData({ ...formData, city: e.target.value })}
                     className="w-full rounded-xl border border-[#dcefea] bg-[#f8fcfb] px-3 py-2.5 text-xs font-medium text-[#00211c] focus:border-[#00a78e] focus:outline-none dark:border-[#1e403a] dark:bg-[#0d231f] dark:text-white"
                   >
-                    {CITIES.map((cityId) => (
-                      <option key={cityId} value={cityId}>
-                        {t(`cities.${cityId}`)}
+                    {CITIES.map((city) => (
+                      <option key={city.id} value={city.id}>
+                        {pick(city.label)}
                       </option>
                     ))}
                   </select>
@@ -258,7 +254,7 @@ export default function StudentProfileSection({
                   >
                     {SECTORS.map((s) => (
                       <option key={s.id} value={s.id}>
-                        {t(`sectors.${s.id}.name`)}
+                        {pick(s.label)}
                       </option>
                     ))}
                   </select>

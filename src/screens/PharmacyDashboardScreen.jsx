@@ -8,85 +8,31 @@ import PharmacyApplicationsSection from '@/components/pharmacy/PharmacyApplicati
 import PharmacyProfileSection from '@/components/pharmacy/PharmacyProfileSection';
 import PharmacyAddOfferSection from '@/components/pharmacy/PharmacyAddOfferSection';
 import PharmacyOffersSection from '@/components/pharmacy/PharmacyOffersSection';
-
-const API_BASE = '/api';
-
-async function apiFetch(path, options = {}) {
-  const response = await fetch(path, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-    credentials: 'include',
-  });
-  return response.json();
-}
-
-function transformOpportunity(apiOpp) {
-  if (!apiOpp) return null;
-
-  return {
-    id: apiOpp.id,
-    sector: apiOpp.sector || 'community',
-    city: apiOpp.city || 'amman',
-    availablePositions: apiOpp.available_seats !== undefined ? apiOpp.available_seats : 1,
-    totalPositions: apiOpp.total_seats || apiOpp.available_seats || 1,
-    workingHours: apiOpp.shift_type || 'morning',
-    availableDates: {
-      from: apiOpp.start_date || '',
-      to: apiOpp.end_date || '',
-    },
-    interest: apiOpp.focus_area || 'counseling',
-    title: {
-      ar: apiOpp.title_ar || '',
-      en: apiOpp.title_en || '',
-    },
-    organization: {
-      ar: apiOpp.pharmacy_name ? `${apiOpp.pharmacy_name}` : '',
-      en: apiOpp.title_en || apiOpp.title_ar || '',
-    },
-    locationDetail: {
-      ar: apiOpp.detailed_location_ar || '',
-      en: apiOpp.detailed_location_en || '',
-    },
-    schedule: {
-      ar: apiOpp.schedule_and_hours_ar || '',
-      en: apiOpp.schedule_and_hours_en || '',
-    },
-    requirements: {
-      ar: Array.isArray(apiOpp.requirements_ar) ? apiOpp.requirements_ar : [],
-      en: Array.isArray(apiOpp.requirements_en) ? apiOpp.requirements_en : [],
-    },
-    summary: {
-      ar: apiOpp.program_summary_ar || '',
-      en: apiOpp.program_summary_en || '',
-    },
-    contact: {
-      coordinator: {
-        ar: apiOpp.coordinator_name || 'Training Coordinator',
-        en: apiOpp.coordinator_name || 'Training Coordinator',
-      },
-      email: apiOpp.contact_email || '',
-      phone: apiOpp.contact_phone || '',
-    },
-    status: apiOpp.status || 'active',
-  };
-}
+import PharmacyReactivateOfferModal from '@/components/pharmacy/PharmacyReactivateOfferModal';
+import { apiFetch, transformOpportunity } from '@/lib/apiClient';
 
 function transformApplication(apiApp) {
   if (!apiApp) return null;
 
+  const studentName = apiApp.studentName || apiApp.student_name || 'Unknown Student';
+  const university = apiApp.studentUniversity || apiApp.student_university || 'Unknown';
+  const academicYear = apiApp.studentAcademicYear || apiApp.student_academic_year || 'Unknown';
+  const email = apiApp.studentEmail || apiApp.student_email || '';
+  const phone = apiApp.studentPhone || apiApp.student_phone || '';
+
   return {
     id: apiApp.id,
     opportunityId: apiApp.opportunityId,
-    studentName: apiApp.studentName || 'Unknown Student',
-    studentNameEn: apiApp.studentNameEn || 'Unknown Student',
-    university: { ar: apiApp.student_university || 'Unknown', en: apiApp.student_university || 'Unknown' },
-    academicYear: { ar: apiApp.student_academic_year || 'Unknown', en: apiApp.student_academic_year || 'Unknown' },
-    email: apiApp.student_email || '',
-    phone: apiApp.student_phone || '',
-    opportunityTitle: { ar: apiApp.opportunityTitle || 'Unknown', en: apiApp.opportunityTitle || 'Unknown' },
+    studentName,
+    studentNameEn: apiApp.studentNameEn || studentName,
+    university: { ar: university, en: university },
+    academicYear: { ar: academicYear, en: academicYear },
+    email,
+    phone,
+    opportunityTitle: {
+      ar: apiApp.opportunityTitle || 'Unknown',
+      en: apiApp.opportunityTitleEn || apiApp.opportunityTitle || 'Unknown',
+    },
     appliedDate: apiApp.appliedAt ? apiApp.appliedAt.split('T')[0] : new Date().toISOString().split('T')[0],
     preferredShift: apiApp.preferredShift || 'morning',
     note: apiApp.studentNote || '',
@@ -103,6 +49,7 @@ export default function PharmacyDashboardScreen() {
   const [loading, setLoading] = useState(true);
   const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [addOfferOpen, setAddOfferOpen] = useState(false);
+  const [reactivatingOffer, setReactivatingOffer] = useState(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -115,6 +62,7 @@ export default function PharmacyDashboardScreen() {
           if (profileRes.user) {
             setProfile({
               fullName: profileRes.user.fullName,
+              coordinatorName: profileRes.user.fullName,
               email: profileRes.user.email,
               role: profileRes.user.accountType,
               city: profileRes.user.city || 'amman',
@@ -157,6 +105,87 @@ export default function PharmacyDashboardScreen() {
     };
   }, [router]);
 
+  const handleSaveProfile = async (formData) => {
+    try {
+      const [pharmacyRes, userRes] = await Promise.all([
+        fetch('/api/pharmacy/profile', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            pharmacyName: formData.pharmacyName,
+            city: formData.city,
+            contactPhone: formData.phone,
+            licenseNumber: formData.licenseNumber,
+          }),
+        }),
+        fetch('/api/profile', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            fullName: formData.coordinatorName || formData.fullName,
+            city: formData.city,
+            preferredSector: formData.sector,
+          }),
+        }),
+      ]);
+
+      if (!pharmacyRes.ok || !userRes.ok) {
+        const errData = await (!pharmacyRes.ok ? pharmacyRes : userRes).json().catch(() => ({}));
+        throw new Error(errData.error || 'Failed to save profile');
+      }
+
+      setProfile((prev) => ({
+        ...prev,
+        fullName: formData.coordinatorName || formData.fullName || prev?.fullName,
+        coordinatorName: formData.coordinatorName || prev?.coordinatorName,
+        pharmacyName: formData.pharmacyName || prev?.pharmacyName,
+        city: formData.city || prev?.city,
+        sector: formData.sector || prev?.sector,
+        phone: formData.phone ?? prev?.phone,
+        licenseNumber: formData.licenseNumber ?? prev?.licenseNumber,
+      }));
+      setEditProfileOpen(false);
+    } catch (err) {
+      console.error('Failed to save pharmacy profile:', err);
+    }
+  };
+
+  const handleApplicationDecision = async (applicationId, decision) => {
+    try {
+      const res = await fetch(`/api/pharmacy/applications/${applicationId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ decision }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to update application status');
+      }
+
+      setApplications((prev) =>
+        prev.map((app) =>
+          app.id === applicationId
+            ? { ...app, status: data.application?.status || decision }
+            : app
+        )
+      );
+
+      if (decision === 'accepted') {
+        const offersRes = await apiFetch('/api/pharmacy/offers');
+        if (offersRes.offers) {
+          setOffers(offersRes.offers.map(transformOpportunity));
+        }
+      }
+    } catch (err) {
+      console.error('Failed to decide on application:', err);
+      alert(err.message || 'Failed to update application status');
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-[#f4faf8] py-5 transition-colors sm:py-8 dark:bg-[#051411] flex items-center justify-center">
@@ -198,20 +227,14 @@ export default function PharmacyDashboardScreen() {
           <div className="lg:col-span-8">
             <PharmacyApplicationsSection
               applications={safeApplications}
-              onAccept={(id) => {
-                // TODO: Implement accept via API
-                console.log('Accept application:', id);
-              }}
-              onReject={(id) => {
-                // TODO: Implement reject via API
-                console.log('Reject application:', id);
-              }}
+              onAccept={(id) => handleApplicationDecision(id, 'accepted')}
+              onReject={(id) => handleApplicationDecision(id, 'rejected')}
             />
           </div>
           <div className="lg:col-span-4">
             <PharmacyProfileSection
               profile={safeProfile}
-              onSaveProfile={() => setEditProfileOpen(false)}
+              onSaveProfile={handleSaveProfile}
               externalEditOpen={editProfileOpen}
               onCloseExternalEdit={() => setEditProfileOpen(false)}
             />
@@ -221,9 +244,42 @@ export default function PharmacyDashboardScreen() {
         {/* Row 2: Published Offers + Add Offer Button (opens modal) */}
         <PharmacyOffersSection
           offers={safeOffers}
-          onDeleteOffer={(id) => {
-            // TODO: Implement delete via API
-            console.log('Delete offer:', id);
+          onDeactivateOffer={async (id) => {
+            try {
+              const res = await fetch(`/api/opportunities/${id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ status: 'archived' }),
+              });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) {
+                throw new Error(data.error || 'Failed to deactivate offer');
+              }
+              setOffers((prev) =>
+                prev.map((o) => (o.id === id ? { ...o, status: 'archived' } : o))
+              );
+            } catch (err) {
+              console.error('Failed to deactivate offer:', err);
+              alert(err.message || 'Failed to deactivate offer');
+            }
+          }}
+          onReactivateOffer={(offer) => setReactivatingOffer(offer)}
+          onDeleteOffer={async (id) => {
+            try {
+              const res = await fetch(`/api/opportunities/${id}`, {
+                method: 'DELETE',
+                credentials: 'include',
+              });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) {
+                throw new Error(data.error || 'Failed to delete offer');
+              }
+              setOffers((prev) => prev.filter((o) => o.id !== id));
+            } catch (err) {
+              console.error('Failed to delete offer:', err);
+              alert(err.message || 'Failed to delete offer');
+            }
           }}
           onOpenAddOffer={() => setAddOfferOpen(true)}
         />
@@ -282,6 +338,26 @@ export default function PharmacyDashboardScreen() {
             } catch (err) {
               console.error('Failed to add offer:', err);
               alert('Network error - please try again');
+            }
+          }}
+        />
+        <PharmacyReactivateOfferModal
+          offer={reactivatingOffer}
+          onClose={() => setReactivatingOffer(null)}
+          onReactivate={async (id, payload) => {
+            const res = await fetch(`/api/opportunities/${id}`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify(payload),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              throw new Error(data.error || 'Failed to reactivate offer');
+            }
+            const offersRes = await apiFetch('/api/pharmacy/offers');
+            if (offersRes.offers) {
+              setOffers(offersRes.offers.map(transformOpportunity));
             }
           }}
         />

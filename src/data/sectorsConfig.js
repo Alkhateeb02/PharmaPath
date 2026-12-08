@@ -88,6 +88,51 @@ export const WORKING_HOURS_OPTIONS = [
   { id: 'flexible', ar: 'ساعات مرنة', en: 'Flexible Hours', label: { ar: 'ساعات مرنة', en: 'Flexible Hours' } },
 ];
 
+export const SCHEDULE_PRESETS = [
+  {
+    id: 'sun_thu_morning',
+    shiftType: 'morning',
+    ar: 'الأحد – الخميس | 08:30 صباحاً – 02:30 ظهراً',
+    en: 'Sunday – Thursday | 08:30 AM – 02:30 PM',
+  },
+  {
+    id: 'sat_thu_morning',
+    shiftType: 'morning',
+    ar: 'السبت – الخميس | 09:00 صباحاً – 03:00 عصراً',
+    en: 'Saturday – Thursday | 09:00 AM – 03:00 PM',
+  },
+  {
+    id: 'sun_thu_evening',
+    shiftType: 'evening',
+    ar: 'الأحد – الخميس | 03:00 عصراً – 09:00 مساءً',
+    en: 'Sunday – Thursday | 03:00 PM – 09:00 PM',
+  },
+  {
+    id: 'sat_thu_evening',
+    shiftType: 'evening',
+    ar: 'السبت – الخميس | 04:00 عصراً – 10:00 مساءً',
+    en: 'Saturday – Thursday | 04:00 PM – 10:00 PM',
+  },
+  {
+    id: 'flexible_rotational',
+    shiftType: 'flexible',
+    ar: 'ساعات مرنة (24–30 ساعة أسبوعياً)',
+    en: 'Flexible Hours (24–30 hrs/week)',
+  },
+  {
+    id: 'flexible_weekend',
+    shiftType: 'flexible',
+    ar: 'دوام مرن يشمل نهاية الأسبوع | 10:00 صباحاً – 04:00 عصراً',
+    en: 'Flexible / Weekend Rotation | 10:00 AM – 04:00 PM',
+  },
+  {
+    id: 'manual',
+    shiftType: null,
+    ar: 'إدخال يدوي مخصص...',
+    en: 'Custom / Manual Schedule...',
+  },
+];
+
 export const PROFESSIONAL_INTERESTS = [
   { id: 'counseling', ar: 'الإرشاد الدوائي وصرف الوصفات', en: 'Patient Counseling & Dispensing' },
   { id: 'clinical', ar: 'الصيدلة السريرية والمستشفيات', en: 'Clinical & Hospital Pharmacy' },

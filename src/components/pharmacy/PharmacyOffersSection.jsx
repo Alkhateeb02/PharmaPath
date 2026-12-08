@@ -8,7 +8,9 @@ import {
   CalendarDays,
   Clock,
   MapPin,
+  PauseCircle,
   PlusCircle,
+  RotateCcw,
   Trash2,
   Users,
 } from 'lucide-react';
@@ -17,11 +19,18 @@ import DashboardCard from '@/components/dashboard/DashboardCard';
 import SectorTag from '@/components/ui/SectorTag';
 import { useLanguage } from '@/context/LanguageProvider';
 
-export default function PharmacyOffersSection({ offers, onDeleteOffer, onOpenAddOffer }) {
+export default function PharmacyOffersSection({
+  offers,
+  onDeleteOffer,
+  onDeactivateOffer,
+  onReactivateOffer,
+  onOpenAddOffer,
+}) {
   const { t } = useTranslation('common');
   const { pick, isRTL, language } = useLanguage();
   const isEn = language === 'en';
   const ArrowIcon = isRTL ? ArrowLeft : ArrowRight;
+  const today = new Date().toISOString().split('T')[0];
 
   return (
     <DashboardCard
@@ -47,6 +56,9 @@ export default function PharmacyOffersSection({ offers, onDeleteOffer, onOpenAdd
       <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
         {offers.map((opp) => {
           const reqs = pick(opp.requirements) || [];
+          const isDeactivated = opp.status === 'archived';
+          const hasAccepted = (opp.acceptedCount ?? 0) > 0;
+          const endPassed = Boolean(opp.availableDates?.to && today > opp.availableDates.to);
 
           return (
             <article
@@ -56,11 +68,21 @@ export default function PharmacyOffersSection({ offers, onDeleteOffer, onOpenAdd
               <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                 <div className="flex items-center gap-2">
                   <SectorTag sectorId={opp.sector} short />
-                  {opp.isCustom && (
-                    <span className="rounded-full border border-[#cdebe5] bg-[#eef8f6] px-2 py-0.5 text-[10px] font-bold text-[#006455] dark:border-[#1e403a] dark:bg-[#10291f] dark:text-[#5fd3bf]">
-                      {isEn ? 'New' : 'مضاف حديثاً'}
-                    </span>
-                  )}
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                      isDeactivated
+                        ? 'border-zinc-300 bg-zinc-100 text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'
+                        : 'border-[#cdebe5] bg-[#eef8f6] text-[#007a68] dark:border-[#1e403a] dark:bg-[#10291f] dark:text-[#5fd3bf]'
+                    }`}
+                  >
+                    {isDeactivated
+                      ? isEn
+                        ? 'Deactivated'
+                        : 'معطّل'
+                      : isEn
+                        ? 'Active'
+                        : 'نشط'}
+                  </span>
                 </div>
 
                 <span className="inline-flex items-center gap-1 rounded-full border border-[#f3b8c1] bg-[#fde8eb] px-2.5 py-0.5 text-[11px] font-bold text-[#7a0012] dark:border-[#7a0012] dark:bg-[#3d0009]/30 dark:text-[#ff6b81]">
@@ -107,7 +129,7 @@ export default function PharmacyOffersSection({ offers, onDeleteOffer, onOpenAdd
                 </div>
               )}
 
-              <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#eef7f5] dark:border-[#16332d]">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#eef7f5] dark:border-[#16332d]">
                 <Link
                   href={`/opportunities/${opp.id}`}
                   className="inline-flex items-center gap-1.5 text-xs font-bold text-[#00a78e] hover:text-[#008672] transition-colors"
@@ -116,16 +138,45 @@ export default function PharmacyOffersSection({ offers, onDeleteOffer, onOpenAdd
                   <ArrowIcon className="h-3.5 w-3.5" />
                 </Link>
 
-                {opp.isCustom && (
+                <div className="flex items-center gap-2">
+                  {!isDeactivated && !hasAccepted && onDeactivateOffer && (
+                    <button
+                      type="button"
+                      onClick={() => onDeactivateOffer(opp.id)}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 transition-colors hover:bg-amber-600 hover:text-white dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-300"
+                    >
+                      <PauseCircle className="h-3 w-3" />
+                      <span>{isEn ? 'Deactivate' : 'تعطيل'}</span>
+                    </button>
+                  )}
+
+                  {isDeactivated && endPassed && onReactivateOffer && (
+                    <button
+                      type="button"
+                      onClick={() => onReactivateOffer(opp)}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#cdebe5] bg-[#eef8f6] px-2.5 py-1 text-[11px] font-semibold text-[#007a68] transition-colors hover:bg-[#00a78e] hover:text-white dark:border-[#1e403a] dark:bg-[#10291f] dark:text-[#5fd3bf]"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      <span>{isEn ? 'Reactivate' : 'إعادة تفعيل'}</span>
+                    </button>
+                  )}
+
                   <button
                     type="button"
-                    onClick={() => onDeleteOffer(opp.id)}
+                    onClick={() => {
+                      const msg = isEn
+                        ? 'Are you sure you want to delete this training offer?'
+                        : 'هل أنت متأكد من حذف هذا الإعلان التدريبي؟';
+                      if (window.confirm(msg)) {
+                        onDeleteOffer(opp.id);
+                      }
+                    }}
                     className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#f3b8c1] bg-[#fde8eb]/70 px-2.5 py-1 text-[11px] font-semibold text-[#7a0012] transition-colors hover:bg-[#a70019] hover:text-white dark:border-[#7a0012]/50 dark:bg-[#3d0009]/30 dark:text-[#ff6b81] dark:hover:bg-[#a70019] dark:hover:text-white"
                   >
                     <Trash2 className="h-3 w-3" />
                     <span>{isEn ? 'Delete' : 'حذف'}</span>
                   </button>
-                )}
+                </div>
               </div>
             </article>
           );

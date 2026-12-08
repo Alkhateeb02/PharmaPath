@@ -6,7 +6,7 @@ export const PharmacyProfileUpdateSchema = z
     licenseNumber: z.string().trim().max(50).nullable().optional(),
     city: z.string().trim().min(2).max(60).optional(),
     detailedAddress: z.string().trim().min(5).max(300).optional(),
-    contactPhone: z.string().trim().min(7).max(30).optional(),
+    contactPhone: z.union([z.literal(''), z.string().trim().min(7).max(30)]).optional(),
     description: z.string().trim().max(1000).nullable().optional(),
     // Note: contactEmail is strictly read-only and mirrors User.email; rejected if provided in update payload
   })

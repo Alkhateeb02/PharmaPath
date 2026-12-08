@@ -36,6 +36,8 @@ export async function findUserByEmail(email: string): Promise<UserEntity | null>
     passwordHash: row.password_hash,
     fullName: row.full_name,
     accountType: row.account_type,
+    city: row.city || undefined,
+    preferredSector: row.preferred_sector || undefined,
     createdAt: new Date(row.created_at),
     updatedAt: new Date(row.updated_at),
   };
@@ -57,6 +59,8 @@ export async function getUserById(id: string): Promise<UserEntity | null> {
     passwordHash: row.password_hash,
     fullName: row.full_name,
     accountType: row.account_type,
+    city: row.city || undefined,
+    preferredSector: row.preferred_sector || undefined,
     createdAt: new Date(row.created_at),
     updatedAt: new Date(row.updated_at),
   };
@@ -688,10 +692,10 @@ export async function listApplicationsByCoordinator(coordinatorId: string, filte
 }
 
 // Get opportunity with pharmacy name for applications
-export async function getOpportunityWithPharmacy(opportunityId: string): Promise<OpportunityEntity & { pharmacy_name: string; pharmacy_city: string } | null> {
+export async function getOpportunityWithPharmacy(opportunityId: string): Promise<OpportunityEntity & { pharmacy_name: string; pharmacy_city: string; pharmacy_phone?: string; pharmacy_email?: string } | null> {
   const pgPool = getPool();
   const result = await pgPool.query(
-    `SELECT o.*, p.pharmacy_name as pharmacy_name, p.city as pharmacy_city
+    `SELECT o.*, p.pharmacy_name as pharmacy_name, p.city as pharmacy_city, p.contact_phone as pharmacy_phone, p.contact_email as pharmacy_email
      FROM training_opportunities o
      JOIN pharmacy_details p ON o.pharmacy_id = p.id
      WHERE o.id = $1 AND o.status != 'deleted'`,
@@ -729,6 +733,8 @@ export async function getOpportunityWithPharmacy(opportunityId: string): Promise
     updatedAt: new Date(row.updated_at),
     pharmacy_name: row.pharmacy_name,
     pharmacy_city: row.pharmacy_city,
+    pharmacy_phone: row.pharmacy_phone || '',
+    pharmacy_email: row.pharmacy_email || '',
   };
 }
 

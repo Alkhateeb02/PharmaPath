@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { getAuthenticatedUser, errorResponse, successResponse } from '@/backend/apiHelpers';
-import { applicationService, pharmacyService } from '@/backend/container';
+import { applicationService, pharmacyService, authService } from '@/backend/container';
 import * as pgDb from '@/backend/db/postgresql';
 
 export async function GET(req: NextRequest) {
@@ -24,9 +24,15 @@ export async function GET(req: NextRequest) {
     const enrichedApplications = await Promise.all(
       applications.map(async (app) => {
         try {
-          const opp = await pgDb.getOpportunityWithPharmacy(app.opportunityId);
+          const [opp, student] = await Promise.all([
+            pgDb.getOpportunityWithPharmacy(app.opportunityId),
+            app.studentId ? authService.getUserById(app.studentId) : Promise.resolve(null),
+          ]);
           return {
             ...app,
+            studentName: student?.fullName || 'Unknown Student',
+            studentNameEn: student?.fullName || 'Unknown Student',
+            studentEmail: student?.email || '',
             opportunityTitle: opp ? opp.title : 'Unknown',
             opportunityTitleEn: opp ? opp.titleEn : 'Unknown',
             pharmacyName: opp ? opp.pharmacy_name : 'Unknown Pharmacy',

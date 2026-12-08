@@ -79,7 +79,7 @@ export class PharmacyService {
 
   async updateProfile(coordinatorId: string, rawInput: unknown): Promise<PharmacyDetailsEntity> {
     const input: PharmacyProfileUpdateInput = PharmacyProfileUpdateSchema.parse(rawInput);
-    const pharmacy = this.pharmacies.get(coordinatorId);
+    const pharmacy = await this.getByCoordinatorId(coordinatorId);
     if (!pharmacy) throw new Error('Pharmacy profile not found');
 
     if (input.pharmacyName !== undefined) pharmacy.pharmacyName = input.pharmacyName;

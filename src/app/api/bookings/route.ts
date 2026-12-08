@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { getAuthenticatedUser, errorResponse, successResponse } from '@/backend/apiHelpers';
-import { applicationService, pharmacyService } from '@/backend/container';
+import { applicationService, pharmacyService, authService } from '@/backend/container';
 import * as pgDb from '@/backend/db/postgresql';
 import { checkRateLimit } from '@/backend/security/rateLimiter';
 
@@ -27,31 +27,71 @@ export async function GET(req: NextRequest) {
     // Try to get opportunity details from database
     const oppDetails = await pgDb.getOpportunityWithPharmacy(booking.opportunityId);
 
-    // Get pharmacy name from pharmacy service
-    let pharmacyName = 'Unknown Pharmacy';
-    if (oppDetails?.pharmacyId) {
-      const pharmacy = await pharmacyService.getByCoordinatorId(oppDetails.pharmacyId);
+    // Get pharmacy name and coordinator details
+    let pharmacyName = oppDetails?.pharmacy_name || 'Unknown Pharmacy';
+    let coordinatorPhone = oppDetails?.pharmacy_phone || '';
+    let coordinatorEmail = oppDetails?.pharmacy_email || '';
+    if (pharmacyName === 'Unknown Pharmacy' && oppDetails?.coordinatorId) {
+      const pharmacy = await pharmacyService.getByCoordinatorId(oppDetails.coordinatorId);
       pharmacyName = pharmacy?.pharmacyName || 'Unknown Pharmacy';
+      if (!coordinatorPhone) coordinatorPhone = pharmacy?.contactPhone || '';
+      if (!coordinatorEmail) coordinatorEmail = pharmacy?.contactEmail || '';
     }
+    const coordinatorUser = oppDetails?.coordinatorId
+      ? await authService.getUserById(oppDetails.coordinatorId)
+      : null;
+    const coordinatorName = coordinatorUser?.fullName || 'Training Coordinator';
+    if (!coordinatorEmail && coordinatorUser?.email) {
+      coordinatorEmail = coordinatorUser.email;
+    }
+
+    const formatDateOnly = (val: unknown): string => {
+      if (!val) return '';
+      if (val instanceof Date) return val.toISOString().split('T')[0];
+      const str = String(val);
+      if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.split('T')[0];
+      const parsed = new Date(str);
+      return Number.isNaN(parsed.getTime()) ? str : parsed.toISOString().split('T')[0];
+    };
+
+    const startStr = formatDateOnly(oppDetails?.startDate);
+    const endStr = formatDateOnly(oppDetails?.endDate);
 
     return {
       id: booking.id,
       opportunityId: booking.opportunityId,
-      pharmacyName: pharmacyName,
+      pharmacyName,
       pharmacyId: oppDetails?.pharmacyId || null,
       sector: oppDetails?.sector || 'community',
       city: oppDetails?.city || oppDetails?.pharmacy_city || 'amman',
-      branch: oppDetails?.detailedLocationEn,
-      location: oppDetails?.detailedLocationEn,
-      trainingDays: oppDetails?.scheduleAndHoursEn,
+      branch: {
+        ar: oppDetails?.detailedLocation || '',
+        en: oppDetails?.detailedLocationEn || oppDetails?.detailedLocation || '',
+      },
+      location: {
+        ar: oppDetails?.detailedLocation || '',
+        en: oppDetails?.detailedLocationEn || oppDetails?.detailedLocation || '',
+      },
+      trainingDays: {
+        ar: oppDetails?.scheduleAndHours || oppDetails?.scheduleAndHoursEn || '',
+        en: oppDetails?.scheduleAndHoursEn || oppDetails?.scheduleAndHours || '',
+      },
       trainingTime: oppDetails?.shiftType,
-      schedule: { en: oppDetails?.scheduleAndHoursEn || 'N/A', ar: 'N/A' },
+      coordinator: {
+        name: coordinatorName,
+        phone: coordinatorPhone,
+        email: coordinatorEmail,
+      },
+      schedule: {
+        en: oppDetails?.scheduleAndHoursEn || oppDetails?.scheduleAndHours || 'N/A',
+        ar: oppDetails?.scheduleAndHours || oppDetails?.scheduleAndHoursEn || 'N/A',
+      },
       status: booking.status,
       decisionNote: booking.decisionNote,
       createdAt: booking.appliedAt,
       decidedAt: booking.decidedAt,
-      startAt: oppDetails?.startDate,
-      endAt: oppDetails?.endDate,
+      startAt: startStr,
+      endAt: endStr,
       availableSeats: oppDetails?.availableSeats,
       totalSeats: oppDetails?.totalSeats,
       note: { ar: booking.studentNote || 'No notes', en: booking.studentNote || 'No notes' },

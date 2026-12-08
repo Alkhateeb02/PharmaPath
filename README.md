@@ -1,36 +1,73 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# PharmaPath
 
-## Getting Started
+PharmaPath is a bilingual (Arabic / English) pharmacy training and placement platform built with Next.js App Router, TypeScript, Tailwind CSS, and PostgreSQL. It connects pharmacy students with training coordinators across community pharmacies, hospitals, pharmaceutical companies, and factories.
 
-First, run the development server:
+## Tech Stack
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+- **Framework:** Next.js (App Router)
+- **Language:** TypeScript (strict mode) & React
+- **Styling:** Tailwind CSS
+- **Localization:** `i18next` / `react-i18next` (`ar` and `en`)
+- **Validation:** Zod
+- **Database:** PostgreSQL (`pg`) with SQL schema & seed scripts
+
+## Folder Structure
+
+```text
+src/
+├── app/                  # Next.js App Router pages and API route handlers
+│   ├── api/              # REST API routes (auth, profile, opportunities, bookings, pharmacy, assistant)
+│   ├── auth/             # Login & registration pages
+│   ├── dashboard/        # Student dashboard
+│   ├── pharmacy-dashboard/ # Training coordinator / pharmacy portal
+│   └── opportunities/    # Public training opportunities listing & detail pages
+├── backend/              # Backend services, validators, security, and DB layer
+│   ├── db/               # PostgreSQL client, repository, schema.sql, seed.sql
+│   ├── security/         # JWT, password hashing, rate limiting
+│   ├── services/         # Domain services (auth, opportunity, application, pharmacy, assistant)
+│   └── validators/       # Zod request validation schemas
+├── components/           # Reusable UI, layout, dashboard, pharmacy, and opportunity components
+├── context/              # Theme, Language, and Assistant contexts
+├── hooks/                # Custom React hooks (useOpportunities, useStudentData)
+├── locales/              # Translation files (en/common.json, ar/common.json)
+└── screens/              # Page-level screen components
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Prerequisites
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- Node.js 20+
+- PostgreSQL 14+ (or Docker)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Environment Variables
 
-## Learn More
+Create `.env.local` in the project root with your database and auth configuration:
 
-To learn more about Next.js, take a look at the following resources:
+```env
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/pharmapath
+JWT_SECRET=your-secret-key
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Database Setup
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Run the schema and seed scripts against your PostgreSQL database:
 
-## Deploy on Vercel
+```bash
+psql "$DATABASE_URL" -f src/backend/db/schema.sql
+psql "$DATABASE_URL" -f src/backend/db/seed.sql
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Running Locally
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npm install
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000) in your browser.
+
+## Type-Checking & Build
+
+```bash
+npx tsc --noEmit
+npm run build
+```

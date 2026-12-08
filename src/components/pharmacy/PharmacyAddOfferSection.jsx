@@ -1,52 +1,166 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { PlusCircle, X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import {
   CITIES,
   PROFESSIONAL_INTERESTS,
+  SCHEDULE_PRESETS,
   SECTORS,
   WORKING_HOURS_OPTIONS,
 } from '@/data/sectorsConfig';
 import { useLanguage } from '@/context/LanguageProvider';
+import { toBilingualPair } from '@/lib/bilingualDict';
 
-const INITIAL_FORM = {
-  titleAr: '',
-  titleEn: '',
-  sector: 'community',
-  city: 'amman',
-  locationAr: '',
-  locationEn: '',
-  availablePositions: 2,
-  workingHours: 'morning',
-  interest: 'counseling',
-  scheduleAr: 'الأحد – الخميس | 08:30 صباحاً – 02:30 ظهراً',
-  scheduleEn: 'Sunday – Thursday | 08:30 AM – 02:30 PM',
-  dateFrom: '2025-06-01',
-  dateTo: '2025-08-31',
-  summaryAr: '',
-  summaryEn: '',
-  requirementsAr: '',
-  requirementsEn: '',
-};
+function formatDateInput(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
 
-export default function PharmacyAddOfferSection({ isOpen, onClose, profile, onAddOffer }) {
-  const { pick, language } = useLanguage();
-  const isEn = language === 'en';
-  const [form, setForm] = useState({
-    ...INITIAL_FORM,
+function getMinStartDate() {
+  const d = new Date();
+  d.setDate(d.getDate() + 14);
+  return formatDateInput(d);
+}
+
+function getMinEndDate(startDateStr) {
+  const base = startDateStr ? new Date(`${startDateStr}T00:00:00`) : new Date(`${getMinStartDate()}T00:00:00`);
+  base.setMonth(base.getMonth() + 2);
+  return formatDateInput(base);
+}
+
+function buildInitialForm(profile) {
+  const defaultStart = getMinStartDate();
+  const defaultEnd = getMinEndDate(defaultStart);
+  const defaultPreset = SCHEDULE_PRESETS[0];
+
+  return {
+    title: '',
     sector: profile.sector || 'community',
     city: profile.city || 'amman',
-  });
+    location: '',
+    availablePositions: 2,
+    workingHours: defaultPreset.shiftType,
+    interest: 'counseling',
+    schedulePreset: defaultPreset.id,
+    customSchedule: '',
+    dateFrom: defaultStart,
+    dateTo: defaultEnd,
+    summary: '',
+    requirements: '',
+  };
+}
+
+export default function PharmacyAddOfferSection({ isOpen, onClose, profile, onAddOffer }) {
+  const { t } = useTranslation('common');
+  const { pick, language } = useLanguage();
+  const [form, setForm] = useState(() => buildInitialForm(profile));
+  const [formError, setFormError] = useState('');
+
+  const minStartDate = useMemo(() => getMinStartDate(), []);
+  const minEndDate = useMemo(() => getMinEndDate(form.dateFrom), [form.dateFrom]);
 
   if (!isOpen) return null;
 
+  const handleShiftChange = (nextShift) => {
+    const currentPreset = SCHEDULE_PRESETS.find((p) => p.id === form.schedulePreset);
+    let nextPresetId = form.schedulePreset;
+
+    if (form.schedulePreset !== 'manual' && currentPreset?.shiftType !== nextShift) {
+      const compatible = SCHEDULE_PRESETS.find((p) => p.shiftType === nextShift);
+      if (compatible) nextPresetId = compatible.id;
+    }
+
+    setForm({
+      ...form,
+      workingHours: nextShift,
+      schedulePreset: nextPresetId,
+    });
+  };
+
+  const handleSchedulePresetChange = (presetId) => {
+    const preset = SCHEDULE_PRESETS.find((p) => p.id === presetId);
+    setForm({
+      ...form,
+      schedulePreset: presetId,
+      workingHours: preset?.shiftType ? preset.shiftType : form.workingHours,
+    });
+    setFormError('');
+  };
+
+  const handleStartDateChange = (nextStart) => {
+    const nextMinEnd = getMinEndDate(nextStart);
+    setForm({
+      ...form,
+      dateFrom: nextStart,
+      dateTo: form.dateTo < nextMinEnd ? nextMinEnd : form.dateTo,
+    });
+    setFormError('');
+  };
+
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!form.titleAr.trim() || !form.summaryAr.trim()) return;
+    setFormError('');
+
+    if (!form.title.trim() || !form.summary.trim() || !form.location.trim()) return;
+
+    if (form.dateFrom < minStartDate) {
+      setFormError(t('addOffer.errStartDate'));
+      return;
+    }
+
+    if (form.dateTo < minEndDate) {
+      setFormError(t('addOffer.errEndDate'));
+      return;
+    }
+
+    let scheduleAr = '';
+    let scheduleEn = '';
+    if (form.schedulePreset === 'manual') {
+      if (!form.customSchedule.trim()) {
+        setFormError(t('addOffer.errSchedule'));
+        return;
+      }
+      const pair = toBilingualPair(form.customSchedule, language);
+      scheduleAr = pair.ar;
+      scheduleEn = pair.en;
+    } else {
+      const preset = SCHEDULE_PRESETS.find((p) => p.id === form.schedulePreset) || SCHEDULE_PRESETS[0];
+      scheduleAr = preset.ar;
+      scheduleEn = preset.en;
+    }
+
+    const titlePair = toBilingualPair(form.title, language);
+    const locationPair = toBilingualPair(form.location, language);
+    const summaryPair = toBilingualPair(form.summary, language);
+    const reqLines = form.requirements
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean);
+    const reqAr = reqLines.map((line) => toBilingualPair(line, language).ar).join('\n');
+    const reqEn = reqLines.map((line) => toBilingualPair(line, language).en).join('\n');
 
     onAddOffer({
-      ...form,
+      titleAr: titlePair.ar,
+      titleEn: titlePair.en,
+      sector: form.sector,
+      city: form.city,
+      locationAr: locationPair.ar,
+      locationEn: locationPair.en,
+      availablePositions: form.availablePositions,
+      workingHours: form.workingHours,
+      interest: form.interest,
+      scheduleAr,
+      scheduleEn,
+      dateFrom: form.dateFrom,
+      dateTo: form.dateTo,
+      summaryAr: summaryPair.ar,
+      summaryEn: summaryPair.en,
+      requirementsAr: reqAr,
+      requirementsEn: reqEn,
       language,
       organizationAr: profile.pharmacyName,
       organizationEn: profile.pharmacyNameEn || profile.pharmacyName,
@@ -55,11 +169,7 @@ export default function PharmacyAddOfferSection({ isOpen, onClose, profile, onAd
       contactPhone: profile.phone,
     });
 
-    setForm({
-      ...INITIAL_FORM,
-      sector: profile.sector || 'community',
-      city: profile.city || 'amman',
-    });
+    setForm(buildInitialForm(profile));
     onClose();
   };
 
@@ -83,19 +193,17 @@ export default function PharmacyAddOfferSection({ isOpen, onClose, profile, onAd
             </span>
             <div>
               <h3 className="text-sm sm:text-base font-bold text-[#00211c] dark:text-white">
-                {isEn ? 'Publish New Training Offer' : 'إضافة إعلان تدريبي جديد'}
+                {t('addOffer.modalTitle')}
               </h3>
               <p className="text-[11px] text-[#4f6f69] dark:text-[#8fb8b0]">
-                {isEn
-                  ? 'Matches the student opportunity card layout'
-                  : 'نموذج متوافق مع بطاقات الفرص التي تظهر للطلاب'}
+                {t('addOffer.modalSubtitle')}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label={isEn ? 'Close' : 'إغلاق'}
+            aria-label={t('addOffer.close')}
             className="cursor-pointer rounded-lg p-1.5 text-[#4f6f69] hover:bg-[#eef7f5] dark:text-[#8fb8b0] dark:hover:bg-[#16332d]"
           >
             <X className="h-4 w-4" />
@@ -104,40 +212,27 @@ export default function PharmacyAddOfferSection({ isOpen, onClose, profile, onAd
 
         {/* Scrollable Form Body */}
         <form onSubmit={handleSubmit} className="overflow-y-auto p-5 space-y-3.5">
+          {formError && (
+            <div className="rounded-xl border border-[#f3b8c1] bg-[#fde8eb] px-3 py-2 text-xs font-medium text-[#7a0012] dark:border-[#7a0012]/50 dark:bg-[#3d0009]/40 dark:text-[#ff6b81]">
+              {formError}
+            </div>
+          )}
+
           <div>
-            <label className={labelCls}>
-              {isEn ? 'Opportunity Title (Arabic) *' : 'عنوان الإعلان التدريبي (العربي) *'}
-            </label>
+            <label className={labelCls}>{t('addOffer.titleLabel')}</label>
             <input
               type="text"
               required
-              value={form.titleAr}
-              onChange={(e) => setForm({ ...form, titleAr: e.target.value })}
-              placeholder={
-                isEn
-                  ? 'Community Pharmacy — Patient Counseling'
-                  : 'مثال: تدريب صيدلية مجتمع — الإرشاد الدوائي وصرف الوصفات'
-              }
-              className={inputCls}
-            />
-          </div>
-
-          <div>
-            <label className={labelCls}>
-              {isEn ? 'Opportunity Title (English)' : 'عنوان الإعلان التدريبي (الإنجليزي)'}
-            </label>
-            <input
-              type="text"
-              value={form.titleEn}
-              onChange={(e) => setForm({ ...form, titleEn: e.target.value })}
-              placeholder={isEn ? 'Community Pharmacy — Patient Counseling' : 'مثال: تدريب صيدلية مجتمع — الإرشاد الدوائي وصرف الوصفات'}
+              value={form.title}
+              onChange={(e) => setForm({ ...form, title: e.target.value })}
+              placeholder={t('addOffer.titlePlaceholder')}
               className={inputCls}
             />
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className={labelCls}>{isEn ? 'Sector' : 'القطاع التدريبي'}</label>
+              <label className={labelCls}>{t('addOffer.sectorLabel')}</label>
               <select
                 value={form.sector}
                 onChange={(e) => setForm({ ...form, sector: e.target.value })}
@@ -152,7 +247,7 @@ export default function PharmacyAddOfferSection({ isOpen, onClose, profile, onAd
             </div>
 
             <div>
-              <label className={labelCls}>{isEn ? 'City' : 'المدينة'}</label>
+              <label className={labelCls}>{t('addOffer.cityLabel')}</label>
               <select
                 value={form.city}
                 onChange={(e) => setForm({ ...form, city: e.target.value })}
@@ -167,39 +262,20 @@ export default function PharmacyAddOfferSection({ isOpen, onClose, profile, onAd
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label className={labelCls}>
-                {isEn ? 'Detailed Location (Arabic) *' : 'الموقع التفصيلي (العربي) *'}
-              </label>
-              <input
-                type="text"
-                required
-                value={form.locationAr}
-                onChange={(e) => setForm({ ...form, locationAr: e.target.value })}
-                placeholder={isEn ? 'Amman — Medina St.' : 'مثال: عمّان — شارع المدينة المنورة'}
-                className={inputCls}
-              />
-            </div>
-
-            <div>
-              <label className={labelCls}>
-                {isEn ? 'Detailed Location (English)' : 'الموقع التفصيلي (الإنجليزي)'}
-              </label>
-              <input
-                type="text"
-                value={form.locationEn}
-                onChange={(e) => setForm({ ...form, locationEn: e.target.value })}
-                placeholder={isEn ? 'Amman — Medina Street' : 'مثال: عمّان — شارع المدينة المنورة'}
-                className={inputCls}
-              />
-            </div>
+          <div>
+            <label className={labelCls}>{t('addOffer.locationLabel')}</label>
+            <input
+              type="text"
+              required
+              value={form.location}
+              onChange={(e) => setForm({ ...form, location: e.target.value })}
+              placeholder={t('addOffer.locationPlaceholder')}
+              className={inputCls}
+            />
           </div>
 
           <div>
-            <label className={labelCls}>
-              {isEn ? 'Available Seats' : 'عدد المقاعد المتاحة'}
-            </label>
+            <label className={labelCls}>{t('addOffer.seatsLabel')}</label>
             <input
               type="number"
               min={1}
@@ -213,10 +289,10 @@ export default function PharmacyAddOfferSection({ isOpen, onClose, profile, onAd
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className={labelCls}>{isEn ? 'Shift Type' : 'نظام الدوام'}</label>
+              <label className={labelCls}>{t('addOffer.shiftLabel')}</label>
               <select
                 value={form.workingHours}
-                onChange={(e) => setForm({ ...form, workingHours: e.target.value })}
+                onChange={(e) => handleShiftChange(e.target.value)}
                 className={inputCls}
               >
                 {WORKING_HOURS_OPTIONS.map((w) => (
@@ -228,7 +304,7 @@ export default function PharmacyAddOfferSection({ isOpen, onClose, profile, onAd
             </div>
 
             <div>
-              <label className={labelCls}>{isEn ? 'Focus Area' : 'مجال التركيز'}</label>
+              <label className={labelCls}>{t('addOffer.focusLabel')}</label>
               <select
                 value={form.interest}
                 onChange={(e) => setForm({ ...form, interest: e.target.value })}
@@ -244,112 +320,83 @@ export default function PharmacyAddOfferSection({ isOpen, onClose, profile, onAd
           </div>
 
           <div>
-            <label className={labelCls}>
-              {isEn ? 'Schedule & Hours (Arabic) *' : 'أوقات وساعات التدريب (العربي) *'}
-            </label>
-            <input
-              type="text"
-              required
-              value={form.scheduleAr}
-              onChange={(e) => setForm({ ...form, scheduleAr: e.target.value })}
+            <label className={labelCls}>{t('addOffer.scheduleLabel')}</label>
+            <select
+              value={form.schedulePreset}
+              onChange={(e) => handleSchedulePresetChange(e.target.value)}
               className={inputCls}
-            />
+            >
+              {SCHEDULE_PRESETS.map((preset) => (
+                <option key={preset.id} value={preset.id}>
+                  {pick(preset)}
+                </option>
+              ))}
+            </select>
           </div>
 
-          <div>
-            <label className={labelCls}>
-              {isEn ? 'Schedule & Hours (English)' : 'أوقات وساعات التدريب (الإنجليزي)'}
-            </label>
-            <input
-              type="text"
-              value={form.scheduleEn}
-              onChange={(e) => setForm({ ...form, scheduleEn: e.target.value })}
-              className={inputCls}
-            />
-          </div>
+          {form.schedulePreset === 'manual' && (
+            <div>
+              <label className={labelCls}>{t('addOffer.customScheduleLabel')}</label>
+              <input
+                type="text"
+                required
+                value={form.customSchedule}
+                onChange={(e) => setForm({ ...form, customSchedule: e.target.value })}
+                placeholder={t('addOffer.customSchedulePlaceholder')}
+                className={inputCls}
+              />
+            </div>
+          )}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className={labelCls}>{isEn ? 'Start Date' : 'تاريخ البدء'}</label>
+              <label className={labelCls}>{t('addOffer.startDateLabel')}</label>
               <input
                 type="date"
                 dir="ltr"
                 required
+                min={minStartDate}
                 value={form.dateFrom}
-                onChange={(e) => setForm({ ...form, dateFrom: e.target.value })}
+                onChange={(e) => handleStartDateChange(e.target.value)}
                 className={inputCls}
               />
             </div>
             <div>
-              <label className={labelCls}>{isEn ? 'End Date' : 'تاريخ الانتهاء'}</label>
+              <label className={labelCls}>{t('addOffer.endDateLabel')}</label>
               <input
                 type="date"
                 dir="ltr"
                 required
+                min={minEndDate}
                 value={form.dateTo}
-                onChange={(e) => setForm({ ...form, dateTo: e.target.value })}
+                onChange={(e) => {
+                  setForm({ ...form, dateTo: e.target.value });
+                  setFormError('');
+                }}
                 className={inputCls}
               />
             </div>
           </div>
 
           <div>
-            <label className={labelCls}>
-              {isEn ? 'Program Summary (Arabic) *' : 'نبذة عن البرنامج التدريبي (العربي) *'}
-            </label>
+            <label className={labelCls}>{t('addOffer.summaryLabel')}</label>
             <textarea
               rows={2}
               required
-              value={form.summaryAr}
-              onChange={(e) => setForm({ ...form, summaryAr: e.target.value })}
-              placeholder={
-                isEn
-                  ? 'Brief description of daily tasks and learning goals...'
-                  : 'وصف مختصر للمهام اليومية والمهارات التي سيكتسبها الطالب...'
-              }
+              value={form.summary}
+              onChange={(e) => setForm({ ...form, summary: e.target.value })}
+              placeholder={t('addOffer.summaryPlaceholder')}
               className={inputCls}
             />
           </div>
 
           <div>
-            <label className={labelCls}>
-              {isEn ? 'Program Summary (English)' : 'نبذة عن البرنامج التدريبي (الإنجليزي)'}
-            </label>
+            <label className={labelCls}>{t('addOffer.requirementsLabel')}</label>
             <textarea
               rows={2}
-              value={form.summaryEn}
-              onChange={(e) => setForm({ ...form, summaryEn: e.target.value })}
-              placeholder={isEn ? 'Brief description of daily tasks and learning goals...' : 'وصف مختصر للمهام اليومية والمهارات التي سيكتسبها الطالب...'}
-              className={inputCls}
-            />
-          </div>
-
-          <div>
-            <label className={labelCls}>
-              {isEn ? 'Requirements (Arabic, one per line)' : 'المتطلبات (العربية، كل متطلب في سطر)'}
-            </label>
-            <textarea
-              rows={2}
-              value={form.requirementsAr}
-              onChange={(e) => setForm({ ...form, requirementsAr: e.target.value })}
-              placeholder={
-                isEn
-                  ? 'Completed Pharmacology I\nOfficial faculty training letter'
-                  : 'إتمام مساق علم الأدوية (1) بنجاح\nإحضار كتاب التدريب الميداني الرسمي من الكلية'
-              }
-              className={inputCls}
-            />
-          </div>
-
-          <div>
-            <label className={labelCls}>
-              {isEn ? 'Requirements (English, one per line)' : 'المتطلبات (الإنجليزية، كل متطلب في سطر)'}
-            </label>
-            <textarea
-              rows={2}
-              value={form.requirementsEn}
-              onChange={(e) => setForm({ ...form, requirementsEn: e.target.value })}
-              placeholder={isEn ? 'Completed Pharmacology I\nOfficial faculty training letter' : 'Completed Pharmacology I\nOfficial faculty training letter'}
+              value={form.requirements}
+              onChange={(e) => setForm({ ...form, requirements: e.target.value })}
+              placeholder={t('addOffer.requirementsPlaceholder')}
               className={inputCls}
             />
           </div>
@@ -360,14 +407,14 @@ export default function PharmacyAddOfferSection({ isOpen, onClose, profile, onAd
               className="inline-flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#a70019] py-2.5 px-4 text-xs sm:text-sm font-bold text-white shadow-xs transition-colors hover:bg-[#8a0015]"
             >
               <PlusCircle className="h-4 w-4" />
-              <span>{isEn ? 'Publish Offer' : 'نشر الإعلان'}</span>
+              <span>{t('addOffer.submit')}</span>
             </button>
             <button
               type="button"
               onClick={onClose}
               className="flex-1 cursor-pointer rounded-xl border border-[#dcefea] bg-white py-2.5 px-4 text-xs sm:text-sm font-semibold text-[#4f6f69] transition-colors hover:bg-[#f8fcfb] dark:border-[#1e403a] dark:bg-[#0d231f] dark:text-[#8fb8b0]"
             >
-              {isEn ? 'Cancel' : 'إلغاء'}
+              {t('addOffer.cancel')}
             </button>
           </div>
         </form>

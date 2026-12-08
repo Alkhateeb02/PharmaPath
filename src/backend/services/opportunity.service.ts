@@ -38,6 +38,24 @@ export interface OpportunityEntity {
   deletedAt?: Date | null;
 }
 
+function toDateOnly(val: unknown): string {
+  if (!val) return '';
+  if (val instanceof Date) return val.toISOString().split('T')[0];
+  const str = String(val);
+  if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.split('T')[0];
+  const parsed = new Date(str);
+  return Number.isNaN(parsed.getTime()) ? str : parsed.toISOString().split('T')[0];
+}
+
+function isOpportunityOpenForStudents(opp: OpportunityEntity): boolean {
+  if (opp.status !== 'active') return false;
+  if (opp.availableSeats <= 0) return false;
+  const today = new Date().toISOString().split('T')[0];
+  const start = toDateOnly(opp.startDate);
+  if (start && today >= start) return false;
+  return true;
+}
+
 export class OpportunityService {
   private opportunities: Map<string, OpportunityEntity> = new Map();
   private useDb: boolean;
@@ -106,6 +124,7 @@ export class OpportunityService {
       // Get all active opportunities from DB, then filter
       const allActive = await pgDb.listActiveOpportunities();
       return allActive.filter((opp) => {
+        if (!isOpportunityOpenForStudents(opp)) return false;
         if (filters?.sector && opp.sector !== filters.sector) return false;
         if (filters?.city && opp.city !== filters.city) return false;
         if (filters?.shiftType && opp.shiftType !== filters.shiftType) return false;
@@ -113,7 +132,7 @@ export class OpportunityService {
       });
     }
     return Array.from(this.opportunities.values()).filter((opp) => {
-      if (opp.status !== 'active') return false;
+      if (!isOpportunityOpenForStudents(opp)) return false;
       if (filters?.sector && opp.sector !== filters.sector) return false;
       if (filters?.city && opp.city !== filters.city) return false;
       if (filters?.shiftType && opp.shiftType !== filters.shiftType) return false;
@@ -167,7 +186,7 @@ export class OpportunityService {
     const offset = (page - 1) * limit;
 
     let results = Array.from(this.opportunities.values()).filter((opp) => {
-      if (opp.status !== 'active') return false;
+      if (!isOpportunityOpenForStudents(opp)) return false;
 
       if (query && query.trim()) {
         const searchTerm = query.toLowerCase().trim();
@@ -194,7 +213,7 @@ export class OpportunityService {
   }
 
   async softDelete(id: string, coordinatorId: string): Promise<void> {
-    const opp = this.opportunities.get(id);
+    const opp = await this.getById(id);
     if (!opp) throw new Error('Opportunity not found');
     if (opp.coordinatorId !== coordinatorId) {
       throw new Error('Unauthorized: You do not own this opportunity');
@@ -211,14 +230,24 @@ export class OpportunityService {
     }
   }
 
-  decrementSeats(id: string): void {
-    const opp = this.opportunities.get(id);
+  async decrementSeats(id: string): Promise<void> {
+    const opp = await this.getById(id);
     if (!opp) throw new Error('Opportunity not found');
     if (opp.availableSeats <= 0) {
       throw new Error('No available seats remaining');
     }
     opp.availableSeats -= 1;
+    if (opp.availableSeats <= 0) {
+      opp.availableSeats = 0;
+      opp.status = 'archived';
+    }
     opp.updatedAt = new Date();
+    if (this.useDb) {
+      await pgDb.updateOpportunity(id, {
+        availableSeats: opp.availableSeats,
+        status: opp.status,
+      });
+    }
     this.opportunities.set(id, opp);
   }
 
@@ -237,11 +266,35 @@ export class OpportunityService {
    */
   async update(id: string, coordinatorId: string, rawInput: unknown): Promise<OpportunityEntity> {
     const input: UpdateOpportunityInput = UpdateOpportunitySchema.parse(rawInput);
-    const opp = this.opportunities.get(id);
+    const opp = await this.getById(id);
 
     if (!opp) throw new Error('Opportunity not found');
     if (opp.coordinatorId !== coordinatorId) {
       throw new Error('Unauthorized: You do not own this opportunity');
+    }
+
+    // Rule A: Cannot manually deactivate an opportunity that has accepted students
+    if (input.status === 'archived' && opp.status !== 'archived') {
+      let acceptedCount = 0;
+      if (this.useDb) {
+        const res = await pgDb.query(
+          `SELECT COUNT(*)::int AS count FROM applications WHERE opportunity_id = $1 AND status = 'accepted'`,
+          [id]
+        );
+        acceptedCount = res.rows[0]?.count ?? 0;
+      }
+      if (acceptedCount > 0) {
+        throw new Error('Cannot deactivate an opportunity that already has accepted students');
+      }
+    }
+
+    // Rule C: Reactivating a deactivated opportunity is only allowed after its endDate has passed
+    if (input.status === 'active' && opp.status === 'archived') {
+      const today = new Date().toISOString().split('T')[0];
+      const existingEnd = toDateOnly(opp.endDate);
+      if (existingEnd && today <= existingEnd) {
+        throw new Error('Opportunity can only be reactivated after its end date has passed');
+      }
     }
 
     if (input.title !== undefined) opp.title = input.title;

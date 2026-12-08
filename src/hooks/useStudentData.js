@@ -3,21 +3,9 @@
  */
 
 import { useState, useEffect, useCallback } from 'react';
+import { apiFetch } from '@/lib/apiClient';
 
 const API_BASE = '/api';
-
-// Helper to fetch with auth
-async function apiFetch(path, options = {}) {
-  const response = await fetch(path, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-    credentials: 'include',
-  });
-  return response.json();
-}
 
 export function useStudentProfile() {
   const [profile, setProfile] = useState(null);
@@ -78,12 +66,15 @@ export function useStudentBookings() {
           trainingDays: b.trainingDays,
           trainingTime: b.trainingTime,
           schedule: b.schedule || { en: 'N/A', ar: 'N/A' },
+          coordinator: b.coordinator || null,
           status: b.status || 'pending',
           decisionNote: b.decisionNote,
           createdAt: b.createdAt,
+          bookingDate: b.createdAt ? String(b.createdAt).split('T')[0] : '',
           decidedAt: b.decidedAt,
           startAt: b.startAt,
           endAt: b.endAt,
+          trainingPeriod: b.startAt && b.endAt ? `${String(b.startAt).split('T')[0]} → ${String(b.endAt).split('T')[0]}` : '',
           availableSeats: b.availableSeats,
           totalSeats: b.totalSeats,
           note: b.note || { ar: 'No notes', en: 'No notes' },
@@ -126,28 +117,38 @@ export function useStudentData() {
   };
 }
 
-export function useIsAuthenticated() {
+export function useIsAuthenticated(pathname) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [userRole, setUserRole] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let cancelled = false;
     async function checkAuth() {
       try {
         const data = await apiFetch(`${API_BASE}/auth/me`);
-        setIsAuthenticated(!!data.user);
+        if (!cancelled) {
+          setIsAuthenticated(!!data.user);
+          setUserRole(data.user?.accountType || null);
+        }
       } catch {
-        setIsAuthenticated(false);
+        if (!cancelled) {
+          setIsAuthenticated(false);
+          setUserRole(null);
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
 
     checkAuth();
 
-    return () => {};
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname]);
 
-  return { isAuthenticated, loading };
+  return { isAuthenticated, userRole, loading };
 }
 
 /**

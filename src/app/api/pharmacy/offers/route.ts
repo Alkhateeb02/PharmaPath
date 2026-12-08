@@ -16,18 +16,51 @@ export async function GET(req: NextRequest) {
   try {
     const offers = await opportunityService.listByCoordinator(auth.user.userId);
 
-    // Enrich offers with pharmacy name and city
+    const today = new Date().toISOString().split('T')[0];
+
+    // Enrich offers with pharmacy name, city, acceptedCount, and effective status
     const enrichedOffers = await Promise.all(
       offers.map(async (offer) => {
+        let acceptedCount = 0;
+        let effectiveStatus = offer.status;
+        const startStr = offer.startDate ? String(offer.startDate).split('T')[0] : '';
+
+        try {
+          const countRes = await pgDb.query(
+            `SELECT COUNT(*)::int AS count FROM applications WHERE opportunity_id = $1 AND status = 'accepted'`,
+            [offer.id]
+          );
+          acceptedCount = countRes.rows[0]?.count ?? 0;
+        } catch {
+          acceptedCount = 0;
+        }
+
+        // Rule B: Auto-deactivate if full or startDate has arrived/passed
+        if (
+          effectiveStatus === 'active' &&
+          (offer.availableSeats <= 0 || (startStr && today >= startStr))
+        ) {
+          effectiveStatus = 'archived';
+          await pgDb.updateOpportunity(offer.id, { status: 'archived' }).catch(() => {});
+        }
+
         try {
           const opp = await pgDb.getOpportunityWithPharmacy(offer.id);
           return {
             ...offer,
+            status: effectiveStatus,
+            acceptedCount,
             pharmacyName: opp ? opp.pharmacy_name : 'Unknown Pharmacy',
-            city: opp ? opp.pharmacy_city : 'Unknown',
+            city: opp ? opp.pharmacy_city : offer.city || 'Unknown',
           };
         } catch {
-          return { ...offer, pharmacyName: 'Unknown Pharmacy', city: 'Unknown' };
+          return {
+            ...offer,
+            status: effectiveStatus,
+            acceptedCount,
+            pharmacyName: 'Unknown Pharmacy',
+            city: offer.city || 'Unknown',
+          };
         }
       })
     );

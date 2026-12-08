@@ -192,36 +192,28 @@ export default function PharmacyApplicationsSection({
                   </div>
                 </div>
 
-                {/* Accept / Reject Action Buttons */}
-                <div className="flex items-center gap-2 shrink-0 sm:self-center">
-                  <button
-                    type="button"
-                    onClick={() => onAccept(app.id)}
-                    disabled={app.status === 'accepted'}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
-                      app.status === 'accepted'
-                        ? 'bg-[#eef8f6] text-[#006455] border border-[#cdebe5] opacity-75 cursor-default dark:bg-[#10291f] dark:text-[#5fd3bf] dark:border-[#1e403a]'
-                        : 'bg-[#00a78e] hover:bg-[#008672] text-white shadow-2xs active:scale-[0.98]'
-                    }`}
-                  >
-                    <Check className="h-3.5 w-3.5" />
-                    <span>{isEn ? 'Accept' : 'قبول'}</span>
-                  </button>
+                {/* Accept / Reject Action Buttons (only shown while pending) */}
+                {app.status === 'pending' && (
+                  <div className="flex items-center gap-2 shrink-0 sm:self-center">
+                    <button
+                      type="button"
+                      onClick={() => onAccept(app.id)}
+                      className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-all cursor-pointer bg-[#00a78e] hover:bg-[#008672] text-white shadow-2xs active:scale-[0.98]"
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                      <span>{isEn ? 'Accept' : 'قبول'}</span>
+                    </button>
 
-                  <button
-                    type="button"
-                    onClick={() => onReject(app.id)}
-                    disabled={app.status === 'rejected'}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
-                      app.status === 'rejected'
-                        ? 'bg-[#fde8eb] text-[#7a0012] border border-[#f3b8c1] opacity-75 cursor-default dark:bg-[#3d0009]/40 dark:text-[#ff6b81] dark:border-[#7a0012]/50'
-                        : 'bg-[#a70019] hover:bg-[#8a0015] text-white shadow-2xs active:scale-[0.98]'
-                    }`}
-                  >
-                    <X className="h-3.5 w-3.5" />
-                    <span>{isEn ? 'Reject' : 'رفض'}</span>
-                  </button>
-                </div>
+                    <button
+                      type="button"
+                      onClick={() => onReject(app.id)}
+                      className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-all cursor-pointer bg-[#a70019] hover:bg-[#8a0015] text-white shadow-2xs active:scale-[0.98]"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      <span>{isEn ? 'Reject' : 'رفض'}</span>
+                    </button>
+                  </div>
+                )}
               </article>
             );
           })}

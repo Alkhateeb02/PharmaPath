@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Building2,
   Check,
@@ -30,6 +30,12 @@ export default function PharmacyProfileSection({
   const [formData, setFormData] = useState(profile);
 
   const isEditing = localModalOpen || externalEditOpen;
+
+  useEffect(() => {
+    if (profile) {
+      setFormData(profile);
+    }
+  }, [profile, externalEditOpen]);
 
   const openModal = () => {
     setFormData(profile);

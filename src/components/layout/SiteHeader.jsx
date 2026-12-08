@@ -17,13 +17,18 @@ export default function SiteHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
-  const { isAuthenticated, loading } = useIsAuthenticated();
+  const { isAuthenticated, userRole, loading } = useIsAuthenticated(pathname);
+  const dashboardHref = userRole === 'coordinator' ? '/pharmacy-dashboard' : '/dashboard';
 
   const isActive = (href) =>
     href === '/' ? pathname === '/' : pathname && pathname.startsWith(href);
 
-  // Check if we're on auth pages (login/register)
-  const isAuthPage = pathname?.startsWith('/auth/login') || pathname?.startsWith('/auth/register');
+  // Check if we're on auth pages (login/register/signup)
+  const isAuthPage =
+    pathname?.startsWith('/auth/login') ||
+    pathname?.startsWith('/auth/register') ||
+    pathname?.startsWith('/login') ||
+    pathname?.startsWith('/signup');
 
   const handleLogout = async () => {
     try {
@@ -104,13 +109,13 @@ export default function SiteHeader() {
           {/* Auth buttons - show different ones based on authentication state */}
           {showAuthButtons && isAuthenticated && (
             <>
-              {/* Student Profile Button */}
+              {/* Dashboard Link */}
               <Link
-                href="/dashboard"
+                href={dashboardHref}
                 className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-[#004339] dark:text-[#ccede8] hover:bg-[#ccede8]/50 dark:hover:bg-[#0b1e1b] transition-colors"
               >
                 <User className="w-3.5 h-3.5" />
-                <span>Dashboard</span>
+                <span>{t('nav.dashboard')}</span>
               </Link>
 
               <button
@@ -182,46 +187,49 @@ export default function SiteHeader() {
                 })}
               </nav>
 
-              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#ccede8] dark:border-[#1e403a]">
-                {/* Auth buttons for mobile */}
-                {showAuthButtons && isAuthenticated ? (
-                  <>
-                    <Link
-                      href="/dashboard"
-                      onClick={() => setMenuOpen(false)}
-                      className="text-center py-2.5 rounded-xl text-xs font-semibold border border-[#99dcd2] dark:border-[#1e403a] text-[#004339] dark:text-[#ccede8]"
-                    >
-                      {t('nav.dashboard')}
-                    </Link>
-                    <button
-                      onClick={() => {
-                        handleLogout();
-                        setMenuOpen(false);
-                      }}
-                      className="text-center py-2.5 rounded-xl text-xs font-semibold bg-[#a70019] text-white"
-                    >
-                      {t('nav.logout')}
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <Link
-                      href="/auth/login"
-                      onClick={() => setMenuOpen(false)}
-                      className="text-center py-2.5 rounded-xl text-xs font-semibold border border-[#99dcd2] dark:border-[#1e403a] text-[#004339] dark:text-[#ccede8]"
-                    >
-                      {t('nav.login')}
-                    </Link>
-                    <Link
-                      href="/auth/register"
-                      onClick={() => setMenuOpen(false)}
-                      className="text-center py-2.5 rounded-xl text-xs font-semibold bg-[#00a78e] text-white"
-                    >
-                      {t('nav.register')}
-                    </Link>
-                  </>
-                )}
-              </div>
+              {showAuthButtons && (
+                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#ccede8] dark:border-[#1e403a]">
+                  {/* Auth buttons for mobile */}
+                  {isAuthenticated ? (
+                    <>
+                      <Link
+                        href={dashboardHref}
+                        onClick={() => setMenuOpen(false)}
+                        className="text-center py-2.5 rounded-xl text-xs font-semibold border border-[#99dcd2] dark:border-[#1e403a] text-[#004339] dark:text-[#ccede8]"
+                      >
+                        {t('nav.dashboard')}
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleLogout();
+                          setMenuOpen(false);
+                        }}
+                        className="text-center py-2.5 rounded-xl text-xs font-semibold bg-[#a70019] text-white cursor-pointer"
+                      >
+                        {t('nav.logout')}
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <Link
+                        href="/auth/login"
+                        onClick={() => setMenuOpen(false)}
+                        className="text-center py-2.5 rounded-xl text-xs font-semibold border border-[#99dcd2] dark:border-[#1e403a] text-[#004339] dark:text-[#ccede8]"
+                      >
+                        {t('nav.login')}
+                      </Link>
+                      <Link
+                        href="/auth/register"
+                        onClick={() => setMenuOpen(false)}
+                        className="text-center py-2.5 rounded-xl text-xs font-semibold bg-[#00a78e] text-white"
+                      >
+                        {t('nav.register')}
+                      </Link>
+                    </>
+                  )}
+                </div>
+              )}
             </div>
           </motion.div>
         )}

@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { getAuthenticatedUser, errorResponse, successResponse } from '@/backend/apiHelpers';
-import { opportunityService, pharmacyService } from '@/backend/container';
+import { opportunityService, pharmacyService, authService } from '@/backend/container';
 import * as pgDb from '@/backend/db/postgresql';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -20,12 +20,27 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   let enrichedCity = opp.city;
 
   try {
-    const oppDetail = await pgDb.getOpportunityWithPharmacy(id);
+    const [oppDetail, coordinator] = await Promise.all([
+      pgDb.getOpportunityWithPharmacy(id),
+      opp.coordinatorId ? authService.getUserById(opp.coordinatorId) : Promise.resolve(null),
+    ]);
     if (oppDetail?.pharmacy_name) {
       pharmacyName = oppDetail.pharmacy_name;
     }
     if (oppDetail?.pharmacy_city) {
       enrichedCity = oppDetail.pharmacy_city as typeof enrichedCity;
+    }
+    if (oppDetail?.pharmacy_phone) {
+      contactPhone = oppDetail.pharmacy_phone;
+    }
+    if (oppDetail?.pharmacy_email) {
+      contactEmail = oppDetail.pharmacy_email;
+    }
+    if (coordinator?.fullName) {
+      coordinatorName = coordinator.fullName;
+    }
+    if (coordinator?.email && !contactEmail) {
+      contactEmail = coordinator.email;
     }
   } catch {
     // If DB query fails, try to get pharmacy from service

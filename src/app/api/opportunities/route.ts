@@ -61,14 +61,17 @@ export async function GET(req: NextRequest) {
       opportunities.map(async (opp) => {
         try {
           const oppDetail = await pgDb.getOpportunityWithPharmacy(opp.id);
-          if (oppDetail?.pharmacy_name) {
+          const coordinator = opp.coordinatorId
+            ? await authService.getUserById(opp.coordinatorId)
+            : null;
+          if (oppDetail?.pharmacy_name || coordinator) {
             return {
               ...opp,
-              pharmacy_name: oppDetail.pharmacy_name,
-              pharmacy_city: oppDetail.pharmacy_city,
-              coordinator_name: 'Training Coordinator', // Placeholder
-              contact_email: 'coordinator@pharmapath.edu',
-              contact_phone: '+962 7 9123 4567',
+              pharmacy_name: oppDetail?.pharmacy_name || opp.pharmacyId || 'Unknown Pharmacy',
+              pharmacy_city: oppDetail?.pharmacy_city || opp.city,
+              coordinator_name: coordinator?.fullName || 'Training Coordinator',
+              contact_email: coordinator?.email || oppDetail?.pharmacy_email || 'coordinator@pharmapath.edu',
+              contact_phone: oppDetail?.pharmacy_phone || '',
             };
           }
         } catch {

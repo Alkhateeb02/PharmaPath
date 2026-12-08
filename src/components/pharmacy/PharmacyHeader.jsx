@@ -1,10 +1,8 @@
 'use client';
 
-import Link from 'next/link';
-import { Building2, LogOut, PencilLine, PlusCircle } from 'lucide-react';
+import { Building2, PencilLine, PlusCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLanguage } from '@/context/LanguageProvider';
-import { setUserRegistered } from '@/data/studentDashboardData';
 
 export default function PharmacyHeader({ profile, onEditProfile, onFocusAddOffer }) {
   const { t } = useTranslation('common');
@@ -49,7 +47,7 @@ export default function PharmacyHeader({ profile, onEditProfile, onFocusAddOffer
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-2 sm:flex sm:items-center sm:shrink-0">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:shrink-0">
         <button
           type="button"
           onClick={onFocusAddOffer}
@@ -65,22 +63,6 @@ export default function PharmacyHeader({ profile, onEditProfile, onFocusAddOffer
         >
           <PencilLine className="h-4 w-4 shrink-0 text-[#00a78e]" />
           <span className="truncate">{isEn ? 'Edit Info' : 'تعديل البيانات'}</span>
-        </button>
-        <button
-          type="button"
-          onClick={async () => {
-            try {
-              await fetch('/api/auth/logout', { method: 'POST' });
-            } catch (e) {
-              // Ignore network errors on logout
-            }
-            setUserRegistered(false);
-            window.location.href = '/auth/login';
-          }}
-          className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#dcefea] bg-white px-3.5 text-xs font-medium text-[#4f6f69] transition-colors hover:border-[#e36478] hover:bg-[#fde8eb]/40 hover:text-[#7a0012] dark:border-[#1e403a] dark:bg-[#0b1e1b] dark:text-[#8fb8b0] dark:hover:border-[#7a0012]/60 dark:hover:text-[#ff6b81] sm:px-4 sm:text-sm"
-        >
-          <LogOut className="h-4 w-4 shrink-0 rtl:-scale-x-100" />
-          <span className="truncate">{t('dashboard.actions.logout')}</span>
         </button>
       </div>
     </div>

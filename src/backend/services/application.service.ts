@@ -116,7 +116,9 @@ export class ApplicationService {
   ): Promise<ApplicationEntity> {
     const input: DecideApplicationInput = DecideApplicationSchema.parse(rawInput);
 
-    const app = this.applications.get(applicationId);
+    const app = this.useDb
+      ? await pgDb.getApplication(applicationId)
+      : this.applications.get(applicationId);
     if (!app) throw new Error('Application not found');
     if (app.status !== 'pending') {
       throw new Error(`Cannot decide on an application with status: ${app.status}`);
@@ -132,7 +134,7 @@ export class ApplicationService {
 
     if (input.decision === 'accepted') {
       // 1. Decrement seat atomically
-      this.opportunityService.decrementSeats(opportunity.id);
+      await this.opportunityService.decrementSeats(opportunity.id);
 
       // 2. Mark this application accepted
       app.status = 'accepted';
@@ -174,7 +176,9 @@ export class ApplicationService {
   }
 
   async withdraw(applicationId: string, studentId: string): Promise<ApplicationEntity> {
-    const app = this.applications.get(applicationId);
+    const app = this.useDb
+      ? await pgDb.getApplication(applicationId)
+      : this.applications.get(applicationId);
     if (!app) throw new Error('Application not found');
     if (app.studentId !== studentId) {
       throw new Error('Unauthorized: You do not own this application');

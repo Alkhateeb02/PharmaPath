@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import DashboardHeader from '@/components/dashboard/DashboardHeader';
 import DashboardStats from '@/components/dashboard/DashboardStats';
 import TrainingCountdownSection from '@/components/dashboard/TrainingCountdownSection';
@@ -10,46 +11,31 @@ import StudentProfileSection from '@/components/dashboard/StudentProfileSection'
 import { useStudentData, useIsAuthenticated } from '@/hooks/useStudentData';
 
 export default function DashboardScreen() {
+  const router = useRouter();
   const { profile, bookings, loading, error, refetch } = useStudentData();
   const { isAuthenticated } = useIsAuthenticated();
   const [editProfileOpen, setEditProfileOpen] = useState(false);
 
-  // Handler to save profile via API
-  const handleSaveProfile = useCallback(async (formData) => {
-    try {
-      const response = await fetch('/api/profile', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({
-          fullName: formData.fullName,
-          city: formData.city,
-          preferredSector: formData.sector,
-        }),
-      });
-
-      if (!response.ok) {
-        const data = await response.json();
-        throw new Error(data.error || 'Failed to save profile');
-      }
-
-      // Refresh the profile data
-      if (refetch) {
-        await refetch();
-      }
-      setEditProfileOpen(false);
-    } catch (err) {
-      console.error('Failed to update profile:', err);
-      alert('Failed to save profile changes');
+  useEffect(() => {
+    if (!loading && profile?.role === 'coordinator') {
+      router.replace('/pharmacy-dashboard');
     }
+  }, [loading, profile?.role, router]);
+
+  // Handler to refresh profile after StudentProfileSection saves via API
+  const handleSaveProfile = useCallback(async () => {
+    if (refetch) {
+      await refetch();
+    }
+    setEditProfileOpen(false);
   }, [refetch]);
 
   const handleEditProfile = () => {
     setEditProfileOpen(true);
   };
 
-  // Show loading state
-  if (loading) {
+  // Show loading state or redirect coordinator
+  if (loading || profile?.role === 'coordinator') {
     return (
       <div className="min-h-screen bg-[#f4faf8] py-5 transition-colors sm:py-8 dark:bg-[#051411] flex items-center justify-center">
         <p className="text-[#004339] dark:text-[#99dcd2]">Loading dashboard...</p>
