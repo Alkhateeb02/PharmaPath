@@ -123,7 +123,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
 
   const { id } = await params;
   try {
-    opportunityService.softDelete(id, auth.user.userId);
+    await opportunityService.softDelete(id, auth.user.userId);
     return successResponse({ message: 'Opportunity soft-deleted successfully' }, 200, auth.renewedToken);
   } catch (err: any) {
     return errorResponse(err.message || 'Failed to delete opportunity', 400);

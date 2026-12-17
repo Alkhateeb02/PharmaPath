@@ -9,6 +9,7 @@ import {
   Clock,
   MapPin,
   PauseCircle,
+  PencilLine,
   PlusCircle,
   RotateCcw,
   Trash2,
@@ -22,7 +23,9 @@ import { useLanguage } from '@/context/LanguageProvider';
 export default function PharmacyOffersSection({
   offers,
   onDeleteOffer,
+  onEditOffer,
   onDeactivateOffer,
+  onActivateOffer,
   onReactivateOffer,
   onOpenAddOffer,
 }) {
@@ -59,6 +62,7 @@ export default function PharmacyOffersSection({
           const isDeactivated = opp.status === 'archived';
           const hasAccepted = (opp.acceptedCount ?? 0) > 0;
           const endPassed = Boolean(opp.availableDates?.to && today > opp.availableDates.to);
+          const startPassed = Boolean(opp.availableDates?.from && today >= opp.availableDates.from);
 
           return (
             <article
@@ -138,7 +142,18 @@ export default function PharmacyOffersSection({
                   <ArrowIcon className="h-3.5 w-3.5" />
                 </Link>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {onEditOffer && (
+                    <button
+                      type="button"
+                      onClick={() => onEditOffer(opp)}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#dcefea] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#004339] transition-colors hover:border-[#00a78e] hover:text-[#00a78e] dark:border-[#1e403a] dark:bg-[#0b1e1b] dark:text-[#99dcd2]"
+                    >
+                      <PencilLine className="h-3 w-3" />
+                      <span>{isEn ? 'Edit' : 'تعديل'}</span>
+                    </button>
+                  )}
+
                   {!isDeactivated && !hasAccepted && onDeactivateOffer && (
                     <button
                       type="button"
@@ -150,14 +165,20 @@ export default function PharmacyOffersSection({
                     </button>
                   )}
 
-                  {isDeactivated && endPassed && onReactivateOffer && (
+                  {isDeactivated && (
                     <button
                       type="button"
-                      onClick={() => onReactivateOffer(opp)}
+                      onClick={() => {
+                        if ((endPassed || startPassed) && onReactivateOffer) {
+                          onReactivateOffer(opp);
+                        } else if (onActivateOffer) {
+                          onActivateOffer(opp.id);
+                        }
+                      }}
                       className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#cdebe5] bg-[#eef8f6] px-2.5 py-1 text-[11px] font-semibold text-[#007a68] transition-colors hover:bg-[#00a78e] hover:text-white dark:border-[#1e403a] dark:bg-[#10291f] dark:text-[#5fd3bf]"
                     >
                       <RotateCcw className="h-3 w-3" />
-                      <span>{isEn ? 'Reactivate' : 'إعادة تفعيل'}</span>
+                      <span>{isEn ? 'Activate' : 'تفعيل'}</span>
                     </button>
                   )}
 

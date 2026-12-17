@@ -49,6 +49,7 @@ export default function PharmacyDashboardScreen() {
   const [loading, setLoading] = useState(true);
   const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [addOfferOpen, setAddOfferOpen] = useState(false);
+  const [editingOffer, setEditingOffer] = useState(null);
   const [reactivatingOffer, setReactivatingOffer] = useState(null);
 
   useEffect(() => {
@@ -244,6 +245,27 @@ export default function PharmacyDashboardScreen() {
         {/* Row 2: Published Offers + Add Offer Button (opens modal) */}
         <PharmacyOffersSection
           offers={safeOffers}
+          onEditOffer={(offer) => setEditingOffer(offer)}
+          onActivateOffer={async (id) => {
+            try {
+              const res = await fetch(`/api/opportunities/${id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ status: 'active' }),
+              });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) {
+                throw new Error(data.error || 'Failed to activate offer');
+              }
+              setOffers((prev) =>
+                prev.map((o) => (o.id === id ? { ...o, status: 'active' } : o))
+              );
+            } catch (err) {
+              console.error('Failed to activate offer:', err);
+              alert(err.message || 'Failed to activate offer');
+            }
+          }}
           onDeactivateOffer={async (id) => {
             try {
               const res = await fetch(`/api/opportunities/${id}`, {
@@ -341,6 +363,61 @@ export default function PharmacyDashboardScreen() {
             }
           }}
         />
+        <PharmacyAddOfferSection
+          isOpen={Boolean(editingOffer)}
+          initialOffer={editingOffer}
+          onClose={() => setEditingOffer(null)}
+          profile={safeProfile}
+          onAddOffer={async (data) => {
+            if (!editingOffer) return;
+            try {
+              const apiData = {
+                title: data.titleAr,
+                titleEn: data.titleEn || data.titleAr,
+                sector: data.sector,
+                city: data.city,
+                detailedLocation: data.locationAr,
+                detailedLocationEn: data.locationEn || data.locationAr,
+                scheduleAndHours: data.scheduleAr,
+                scheduleAndHoursEn: data.scheduleEn || data.scheduleAr,
+                startDate: data.dateFrom,
+                endDate: data.dateTo,
+                programSummary: data.summaryAr,
+                programSummaryEn: data.summaryEn || data.summaryAr,
+                requirements: data.requirementsAr
+                  ? data.requirementsAr.split('\n').map((r) => r.trim()).filter((r) => r)
+                  : [],
+                requirementsEn: data.requirementsEn
+                  ? data.requirementsEn.split('\n').map((r) => r.trim()).filter((r) => r)
+                  : [],
+                availableSeats: parseInt(data.availablePositions, 10) || 1,
+                shiftType: data.workingHours,
+                focusArea: data.interest,
+              };
+
+              const res = await fetch(`/api/opportunities/${editingOffer.id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify(apiData),
+              });
+              const resData = await res.json().catch(() => ({}));
+              if (!res.ok) {
+                throw new Error(resData.error || 'Failed to update offer');
+              }
+
+              const offersRes = await apiFetch('/api/pharmacy/offers');
+              if (offersRes.offers) {
+                setOffers(offersRes.offers.map(transformOpportunity));
+              }
+              setEditingOffer(null);
+            } catch (err) {
+              console.error('Failed to update offer:', err);
+              alert(err.message || 'Failed to update offer');
+            }
+          }}
+        />
+
         <PharmacyReactivateOfferModal
           offer={reactivatingOffer}
           onClose={() => setReactivatingOffer(null)}

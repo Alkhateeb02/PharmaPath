@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useMemo } from 'react';
-import { PlusCircle, X } from 'lucide-react';
+import { useState, useMemo, useEffect } from 'react';
+import { PencilLine, PlusCircle, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   CITIES,
@@ -32,10 +32,42 @@ function getMinEndDate(startDateStr) {
   return formatDateInput(base);
 }
 
-function buildInitialForm(profile) {
+function buildInitialForm(profile, initialOffer, language) {
   const defaultStart = getMinStartDate();
   const defaultEnd = getMinEndDate(defaultStart);
   const defaultPreset = SCHEDULE_PRESETS[0];
+
+  if (initialOffer) {
+    const pickLang = (val) =>
+      typeof val === 'object' && val !== null
+        ? val[language] || val.ar || val.en || ''
+        : val || '';
+    const schedText = pickLang(initialOffer.schedule);
+    const matchedPreset = SCHEDULE_PRESETS.find(
+      (p) => p.id !== 'manual' && (p.ar === schedText || p.en === schedText)
+    );
+    const reqList = Array.isArray(initialOffer.requirements?.[language])
+      ? initialOffer.requirements[language]
+      : Array.isArray(initialOffer.requirements?.ar)
+        ? initialOffer.requirements.ar
+        : [];
+
+    return {
+      title: pickLang(initialOffer.title),
+      sector: initialOffer.sector || 'community',
+      city: initialOffer.city || 'amman',
+      location: pickLang(initialOffer.locationDetail),
+      availablePositions: initialOffer.availablePositions ?? 1,
+      workingHours: initialOffer.workingHours || matchedPreset?.shiftType || 'morning',
+      interest: initialOffer.interest || 'counseling',
+      schedulePreset: matchedPreset ? matchedPreset.id : 'manual',
+      customSchedule: matchedPreset ? '' : schedText,
+      dateFrom: initialOffer.availableDates?.from || defaultStart,
+      dateTo: initialOffer.availableDates?.to || defaultEnd,
+      summary: pickLang(initialOffer.summary),
+      requirements: reqList.join('\n'),
+    };
+  }
 
   return {
     title: '',
@@ -54,11 +86,25 @@ function buildInitialForm(profile) {
   };
 }
 
-export default function PharmacyAddOfferSection({ isOpen, onClose, profile, onAddOffer }) {
+export default function PharmacyAddOfferSection({
+  isOpen,
+  onClose,
+  profile,
+  onAddOffer,
+  initialOffer = null,
+}) {
   const { t } = useTranslation('common');
   const { pick, language } = useLanguage();
-  const [form, setForm] = useState(() => buildInitialForm(profile));
+  const isEdit = Boolean(initialOffer);
+  const [form, setForm] = useState(() => buildInitialForm(profile, initialOffer, language));
   const [formError, setFormError] = useState('');
+
+  useEffect(() => {
+    if (isOpen) {
+      setForm(buildInitialForm(profile, initialOffer, language));
+      setFormError('');
+    }
+  }, [isOpen, initialOffer, profile, language]);
 
   const minStartDate = useMemo(() => getMinStartDate(), []);
   const minEndDate = useMemo(() => getMinEndDate(form.dateFrom), [form.dateFrom]);
@@ -107,7 +153,7 @@ export default function PharmacyAddOfferSection({ isOpen, onClose, profile, onAd
 
     if (!form.title.trim() || !form.summary.trim() || !form.location.trim()) return;
 
-    if (form.dateFrom < minStartDate) {
+    if (!isEdit && form.dateFrom < minStartDate) {
       setFormError(t('addOffer.errStartDate'));
       return;
     }
@@ -169,7 +215,7 @@ export default function PharmacyAddOfferSection({ isOpen, onClose, profile, onAd
       contactPhone: profile.phone,
     });
 
-    setForm(buildInitialForm(profile));
+    setForm(buildInitialForm(profile, null, language));
     onClose();
   };
 
@@ -189,11 +235,15 @@ export default function PharmacyAddOfferSection({ isOpen, onClose, profile, onAd
         <div className="flex items-center justify-between border-b border-[#eef7f5] px-5 py-4 dark:border-[#16332d] shrink-0">
           <div className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#f3b8c1] bg-[#fde8eb]/75 text-[#a70019] dark:border-[#7a0012]/50 dark:bg-[#3d0009]/30 dark:text-[#ff6b81]">
-              <PlusCircle className="h-4 w-4" />
+              {isEdit ? <PencilLine className="h-4 w-4" /> : <PlusCircle className="h-4 w-4" />}
             </span>
             <div>
               <h3 className="text-sm sm:text-base font-bold text-[#00211c] dark:text-white">
-                {t('addOffer.modalTitle')}
+                {isEdit
+                  ? language === 'en'
+                    ? 'Edit Training Offer'
+                    : 'تعديل الإعلان التدريبي'
+                  : t('addOffer.modalTitle')}
               </h3>
               <p className="text-[11px] text-[#4f6f69] dark:text-[#8fb8b0]">
                 {t('addOffer.modalSubtitle')}
@@ -355,7 +405,7 @@ export default function PharmacyAddOfferSection({ isOpen, onClose, profile, onAd
                 type="date"
                 dir="ltr"
                 required
-                min={minStartDate}
+                min={isEdit ? undefined : minStartDate}
                 value={form.dateFrom}
                 onChange={(e) => handleStartDateChange(e.target.value)}
                 className={inputCls}
@@ -406,8 +456,14 @@ export default function PharmacyAddOfferSection({ isOpen, onClose, profile, onAd
               type="submit"
               className="inline-flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#a70019] py-2.5 px-4 text-xs sm:text-sm font-bold text-white shadow-xs transition-colors hover:bg-[#8a0015]"
             >
-              <PlusCircle className="h-4 w-4" />
-              <span>{t('addOffer.submit')}</span>
+              {isEdit ? <PencilLine className="h-4 w-4" /> : <PlusCircle className="h-4 w-4" />}
+              <span>
+                {isEdit
+                  ? language === 'en'
+                    ? 'Save Changes'
+                    : 'حفظ التغييرات'
+                  : t('addOffer.submit')}
+              </span>
             </button>
             <button
               type="button"

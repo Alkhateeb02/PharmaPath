@@ -273,27 +273,30 @@ export class OpportunityService {
       throw new Error('Unauthorized: You do not own this opportunity');
     }
 
-    // Rule A: Cannot manually deactivate an opportunity that has accepted students
-    if (input.status === 'archived' && opp.status !== 'archived') {
-      let acceptedCount = 0;
-      if (this.useDb) {
-        const res = await pgDb.query(
-          `SELECT COUNT(*)::int AS count FROM applications WHERE opportunity_id = $1 AND status = 'accepted'`,
-          [id]
-        );
-        acceptedCount = res.rows[0]?.count ?? 0;
-      }
-      if (acceptedCount > 0) {
-        throw new Error('Cannot deactivate an opportunity that already has accepted students');
-      }
+    let acceptedCount = 0;
+    if (this.useDb) {
+      const res = await pgDb.query(
+        `SELECT COUNT(*)::int AS count FROM applications WHERE opportunity_id = $1 AND status = 'accepted'`,
+        [id]
+      );
+      acceptedCount = res.rows[0]?.count ?? 0;
     }
 
-    // Rule C: Reactivating a deactivated opportunity is only allowed after its endDate has passed
+    // Rule A: Cannot manually deactivate an opportunity that has accepted students
+    if (input.status === 'archived' && opp.status !== 'archived' && acceptedCount > 0) {
+      throw new Error('Cannot deactivate an opportunity that already has accepted students');
+    }
+
+    // Rule C: Reactivating an expired/started opportunity requires valid future dates
     if (input.status === 'active' && opp.status === 'archived') {
       const today = new Date().toISOString().split('T')[0];
-      const existingEnd = toDateOnly(opp.endDate);
-      if (existingEnd && today <= existingEnd) {
-        throw new Error('Opportunity can only be reactivated after its end date has passed');
+      const effectiveStart = toDateOnly(input.startDate ?? opp.startDate);
+      const effectiveEnd = toDateOnly(input.endDate ?? opp.endDate);
+      if ((effectiveEnd && today > effectiveEnd) || (effectiveStart && today >= effectiveStart)) {
+        throw new Error('Please update start and end dates to reactivate an expired opportunity');
+      }
+      if ((input.availableSeats ?? opp.availableSeats) <= 0) {
+        throw new Error('Available seats must be at least 1 to activate this opportunity');
       }
     }
 

@@ -623,9 +623,11 @@ export async function listOpportunitiesByCoordinator(
   let whereClause = `WHERE coordinator_id = $1`;
   const queryParams: any[] = [coordinatorId];
 
-  if (filters?.status && filters.status !== 'active') {
+  if (filters?.status) {
     whereClause += ` AND status = $${queryParams.length + 1}`;
     queryParams.push(filters.status);
+  } else {
+    whereClause += ` AND status != 'deleted'`;
   }
 
   const result = await pgPool.query(
