@@ -36,7 +36,21 @@ export default function LoginScreen() {
     setSubmitted(false);
     setErrorMsg('');
     setLoading(false);
-  }, []);
+
+    let cancelled = false;
+    fetch('/api/auth/me', { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.user) {
+          router.replace(data.user.accountType === 'coordinator' ? '/pharmacy-dashboard' : '/dashboard');
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [router]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();

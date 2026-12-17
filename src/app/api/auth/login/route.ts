@@ -1,10 +1,6 @@
 import { NextRequest } from 'next/server';
 import { authService } from '@/backend/container';
-import {
-  getAuthCookieOptions,
-  getRefreshTokenCookieOptions,
-  signRefreshToken,
-} from '@/backend/security/jwt';
+import { getAuthCookieOptions } from '@/backend/security/jwt';
 import { checkRateLimit } from '@/backend/security/rateLimiter';
 import { errorResponse, successResponse } from '@/backend/apiHelpers';
 
@@ -21,18 +17,9 @@ export async function POST(req: NextRequest) {
 
     const response = successResponse({ user: result.user });
 
-    // 1. Set 2-hour Access Token Cookie
-    const accessCookie = getAuthCookieOptions();
+    // Set 20-minute HttpOnly Session Cookie
+    const accessCookie = getAuthCookieOptions(req);
     response.cookies.set(accessCookie.name, result.token, accessCookie.options);
-
-    // 2. Set 30-day Refresh Token Cookie for silent renewals
-    const refreshToken = signRefreshToken({
-      userId: result.user.id,
-      email: result.user.email,
-      role: result.user.accountType,
-    });
-    const refreshCookie = getRefreshTokenCookieOptions();
-    response.cookies.set(refreshCookie.name, refreshToken, refreshCookie.options);
 
     return response;
   } catch (err: any) {

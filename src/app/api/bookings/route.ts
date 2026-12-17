@@ -125,6 +125,10 @@ export async function POST(req: NextRequest) {
     const application = await applicationService.apply(auth.user.userId, body);
     return successResponse({ application }, 201, auth.renewedToken);
   } catch (err: any) {
-    return errorResponse(err.message || 'Application failed', 400, err.errors);
+    const issues = err?.issues || err?.errors;
+    const message = Array.isArray(issues) && issues.length > 0
+      ? issues.map((i: any) => i.message).join(', ')
+      : err.message || 'Application failed';
+    return errorResponse(message, 400, issues);
   }
 }

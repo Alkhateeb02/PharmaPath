@@ -3,8 +3,8 @@ import jwt from 'jsonwebtoken';
 const JWT_SECRET = process.env.JWT_SECRET || 'pharmapath-dev-jwt-secret-replace-in-production-123456';
 const REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || `${JWT_SECRET}_refresh_salt`;
 
-// 2 hours access token lifetime (7200 seconds)
-export const ACCESS_TOKEN_MAX_AGE = 2 * 60 * 60;
+// 20 minutes session lifetime (1200 seconds)
+export const ACCESS_TOKEN_MAX_AGE = 20 * 60;
 
 // 30 days refresh token lifetime
 export const REFRESH_TOKEN_MAX_AGE = 30 * 24 * 60 * 60;
@@ -80,16 +80,21 @@ export function verifyRefreshToken(token: string): JWTPayload {
   return jwt.verify(token, REFRESH_SECRET) as JWTPayload;
 }
 
+function isSecureRequest(req?: { headers?: { get(name: string): string | null }; nextUrl?: { protocol?: string } }): boolean {
+  if (!req) return false;
+  const proto = req.headers?.get('x-forwarded-proto') || req.nextUrl?.protocol || '';
+  return proto.startsWith('https');
+}
+
 /**
- * Returns cookie options for setting the 2-hour Access Token in an HttpOnly cookie.
+ * Returns cookie options for setting the 20-minute Access Token in an HttpOnly cookie.
  */
-export function getAuthCookieOptions() {
-  const isProd = process.env.NODE_ENV === 'production';
+export function getAuthCookieOptions(req?: { headers?: { get(name: string): string | null }; nextUrl?: { protocol?: string } }) {
   return {
     name: 'token',
     options: {
       httpOnly: true,
-      secure: isProd,
+      secure: isSecureRequest(req),
       sameSite: 'lax' as const,
       path: '/',
       maxAge: ACCESS_TOKEN_MAX_AGE,
@@ -100,13 +105,12 @@ export function getAuthCookieOptions() {
 /**
  * Returns cookie options for setting the Refresh Token in an HttpOnly cookie.
  */
-export function getRefreshTokenCookieOptions() {
-  const isProd = process.env.NODE_ENV === 'production';
+export function getRefreshTokenCookieOptions(req?: { headers?: { get(name: string): string | null }; nextUrl?: { protocol?: string } }) {
   return {
     name: 'refreshToken',
     options: {
       httpOnly: true,
-      secure: isProd,
+      secure: isSecureRequest(req),
       sameSite: 'lax' as const,
       path: '/',
       maxAge: REFRESH_TOKEN_MAX_AGE,
@@ -117,13 +121,12 @@ export function getRefreshTokenCookieOptions() {
 /**
  * Returns cookie options to immediately delete and expire the access token.
  */
-export function getLogoutCookieOptions() {
-  const isProd = process.env.NODE_ENV === 'production';
+export function getLogoutCookieOptions(req?: { headers?: { get(name: string): string | null }; nextUrl?: { protocol?: string } }) {
   return {
     name: 'token',
     options: {
       httpOnly: true,
-      secure: isProd,
+      secure: isSecureRequest(req),
       sameSite: 'lax' as const,
       path: '/',
       maxAge: 0,
@@ -135,13 +138,12 @@ export function getLogoutCookieOptions() {
 /**
  * Returns cookie options to immediately delete and expire the refresh token.
  */
-export function getLogoutRefreshCookieOptions() {
-  const isProd = process.env.NODE_ENV === 'production';
+export function getLogoutRefreshCookieOptions(req?: { headers?: { get(name: string): string | null }; nextUrl?: { protocol?: string } }) {
   return {
     name: 'refreshToken',
     options: {
       httpOnly: true,
-      secure: isProd,
+      secure: isSecureRequest(req),
       sameSite: 'lax' as const,
       path: '/',
       maxAge: 0,

@@ -13,14 +13,18 @@ import { useStudentData, useIsAuthenticated } from '@/hooks/useStudentData';
 export default function DashboardScreen() {
   const router = useRouter();
   const { profile, bookings, loading, error, refetch } = useStudentData();
-  const { isAuthenticated } = useIsAuthenticated();
+  const { isAuthenticated, loading: authLoading } = useIsAuthenticated();
   const [editProfileOpen, setEditProfileOpen] = useState(false);
 
   useEffect(() => {
+    if (!authLoading && (!isAuthenticated || error)) {
+      router.replace('/');
+      return;
+    }
     if (!loading && profile?.role === 'coordinator') {
       router.replace('/pharmacy-dashboard');
     }
-  }, [loading, profile?.role, router]);
+  }, [authLoading, isAuthenticated, error, loading, profile?.role, router]);
 
   // Handler to refresh profile after StudentProfileSection saves via API
   const handleSaveProfile = useCallback(async () => {
@@ -34,22 +38,11 @@ export default function DashboardScreen() {
     setEditProfileOpen(true);
   };
 
-  // Show loading state or redirect coordinator
-  if (loading || profile?.role === 'coordinator') {
+  // Show loading state or redirect
+  if (loading || authLoading || !isAuthenticated || error || profile?.role === 'coordinator') {
     return (
       <div className="min-h-screen bg-[#f4faf8] py-5 transition-colors sm:py-8 dark:bg-[#051411] flex items-center justify-center">
         <p className="text-[#004339] dark:text-[#99dcd2]">Loading dashboard...</p>
-      </div>
-    );
-  }
-
-  // Show error or not authenticated
-  if (error || !isAuthenticated) {
-    return (
-      <div className="min-h-screen bg-[#f4faf8] py-5 transition-colors sm:py-8 dark:bg-[#051411] flex items-center justify-center">
-        <p className="text-[#7a0019] dark:text-[#ff6b81]">
-          {error?.message || 'Please sign in to access your dashboard'}
-        </p>
       </div>
     );
   }

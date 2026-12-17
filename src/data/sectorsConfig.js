@@ -140,3 +140,27 @@ export const PROFESSIONAL_INTERESTS = [
   { id: 'quality', ar: 'ضمان الجودة والتصنيع الجيد (QA/QC)', en: 'Quality Assurance & cGMP (QA/QC)' },
   { id: 'compounding', ar: 'التحضير الصيدلاني والمحاليل المعقمة', en: 'Sterile & Non-Sterile Compounding' },
 ];
+
+export const JORDANIAN_UNIVERSITIES = [
+  { value: 'University of Jordan', ar: 'الجامعة الأردنية', en: 'University of Jordan' },
+  { value: 'Jordan University of Science and Technology', ar: 'جامعة العلوم والتكنولوجيا الأردنية', en: 'Jordan University of Science and Technology' },
+  { value: 'Al-Hussein Bin Talal University', ar: 'جامعة الحسين بن طلال', en: 'Al-Hussein Bin Talal University' },
+  { value: 'Yarmouk University', ar: 'جامعة اليرموك', en: 'Yarmouk University' },
+  { value: 'Hashemite University', ar: 'الجامعة الهاشمية', en: 'Hashemite University' },
+  { value: 'Mutah University', ar: 'جامعة مؤتة', en: 'Mutah University' },
+  { value: 'Applied Science Private University', ar: 'جامعة العلوم التطبيقية الخاصة', en: 'Applied Science Private University' },
+  { value: 'Al-Zaytoonah University', ar: 'جامعة الزيتونة الأردنية', en: 'Al-Zaytoonah University' },
+  { value: 'Petra University', ar: 'جامعة البترا', en: 'Petra University' },
+  { value: 'Philadelphia University', ar: 'جامعة فيلادلفيا', en: 'Philadelphia University' },
+  { value: 'Zarqa University', ar: 'جامعة الزرقاء', en: 'Zarqa University' },
+  { value: 'Other', ar: 'أخرى', en: 'Other' },
+];
+
+export const ACADEMIC_YEARS = [
+  { value: '1st Year', ar: 'السنة الأولى', en: '1st Year' },
+  { value: '2nd Year', ar: 'السنة الثانية', en: '2nd Year' },
+  { value: '3rd Year', ar: 'السنة الثالثة', en: '3rd Year' },
+  { value: '4th Year', ar: 'السنة الرابعة', en: '4th Year' },
+  { value: '5th Year', ar: 'السنة الخامسة', en: '5th Year' },
+  { value: 'Graduate / Intern', ar: 'خريج / متدرب', en: 'Graduate / Intern' },
+];

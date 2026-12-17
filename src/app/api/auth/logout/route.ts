@@ -18,11 +18,11 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // Delete both 2-hour access token and refresh token cookies
-  const access = getLogoutCookieOptions();
+  // Delete both access token and refresh token cookies
+  const access = getLogoutCookieOptions(req);
   response.cookies.set(access.name, '', access.options);
 
-  const refresh = getLogoutRefreshCookieOptions();
+  const refresh = getLogoutRefreshCookieOptions(req);
   response.cookies.set(refresh.name, '', refresh.options);
 
   return response;

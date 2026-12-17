@@ -1,11 +1,17 @@
 import { NextRequest } from 'next/server';
 import { getAuthenticatedUser, errorResponse, successResponse } from '@/backend/apiHelpers';
 import { authService } from '@/backend/container';
+import { getLogoutCookieOptions, getLogoutRefreshCookieOptions } from '@/backend/security/jwt';
 
 export async function GET(req: NextRequest) {
   const auth = getAuthenticatedUser(req);
   if (!auth) {
-    return errorResponse('Unauthorized', 401);
+    const res = errorResponse('Unauthorized', 401);
+    const access = getLogoutCookieOptions(req);
+    const refresh = getLogoutRefreshCookieOptions(req);
+    res.cookies.set(access.name, '', access.options);
+    res.cookies.set(refresh.name, '', refresh.options);
+    return res;
   }
 
   const user = await authService.getUserById(auth.user.userId);

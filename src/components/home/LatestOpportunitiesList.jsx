@@ -7,60 +7,9 @@ import { motion, AnimatePresence } from 'motion/react';
 import { MapPin, Clock, Users, ChevronLeft, ChevronRight, ArrowLeft, ArrowRight, Building2 } from 'lucide-react';
 import SectorTag from '@/components/ui/SectorTag';
 import { useLanguage } from '@/context/LanguageProvider';
+import { transformOpportunity } from '@/lib/apiClient';
 
 const CARDS_PER_VIEW = 3;
-
-// Transform API opportunity to frontend format
-function transformOpportunity(apiOpp) {
-  if (!apiOpp) return null;
-
-  return {
-    id: apiOpp.id,
-    sector: apiOpp.sector || 'community',
-    city: apiOpp.city || 'amman',
-    availablePositions: apiOpp.available_seats !== undefined ? apiOpp.available_seats : 1,
-    totalPositions: apiOpp.total_seats || apiOpp.available_seats || 1,
-    workingHours: apiOpp.shift_type || 'morning',
-    availableDates: {
-      from: apiOpp.start_date || '',
-      to: apiOpp.end_date || '',
-    },
-    interest: apiOpp.focus_area || 'counseling',
-    title: {
-      ar: apiOpp.title_ar || '',
-      en: apiOpp.title_en || '',
-    },
-    organization: {
-      ar: apiOpp.pharmacy_name ? `${apiOpp.pharmacy_name}` : '',
-      en: apiOpp.title_en || apiOpp.title_ar || '',
-    },
-    locationDetail: {
-      ar: apiOpp.detailed_location_ar || '',
-      en: apiOpp.detailed_location_en || '',
-    },
-    schedule: {
-      ar: apiOpp.schedule_and_hours_ar || '',
-      en: apiOpp.schedule_and_hours_en || '',
-    },
-    requirements: {
-      ar: Array.isArray(apiOpp.requirements_ar) ? apiOpp.requirements_ar : [],
-      en: Array.isArray(apiOpp.requirements_en) ? apiOpp.requirements_en : [],
-    },
-    summary: {
-      ar: apiOpp.program_summary_ar || '',
-      en: apiOpp.program_summary_en || '',
-    },
-    contact: {
-      coordinator: {
-        ar: apiOpp.coordinator_name || 'Training Coordinator',
-        en: apiOpp.coordinator_name || 'Training Coordinator',
-      },
-      email: apiOpp.contact_email || '',
-      phone: apiOpp.contact_phone || '',
-    },
-    status: apiOpp.status || 'active',
-  };
-}
 
 async function fetchOpportunities() {
   try {

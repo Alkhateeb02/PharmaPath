@@ -20,7 +20,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { opportunitiesSample } from '@/data/opportunitiesSample';
-import { getCityById, WORKING_HOURS_OPTIONS, PROFESSIONAL_INTERESTS } from '@/data/sectorsConfig';
+import { getCityById, WORKING_HOURS_OPTIONS, PROFESSIONAL_INTERESTS, JORDANIAN_UNIVERSITIES, ACADEMIC_YEARS } from '@/data/sectorsConfig';
 import SectorTag from '@/components/ui/SectorTag';
 import Button from '@/components/ui/Button';
 import { useLanguage } from '@/context/LanguageProvider';
@@ -124,8 +124,12 @@ export default function OpportunityDetailScreen({ params }) {
     e.preventDefault();
     setBookingError('');
 
-    if (!university.trim() || !academicYear.trim() || !phone.trim() || !studentNote.trim()) {
-      setBookingError('Please fill in all application fields.');
+    if (!university.trim() || !academicYear.trim() || !phone.trim()) {
+      setBookingError(
+        language === 'ar'
+          ? 'يرجى تعبئة الجامعة والسنة الدراسية ورقم الهاتف.'
+          : 'Please fill in University, Academic Year, and Contact Phone.'
+      );
       return;
     }
 
@@ -144,9 +148,20 @@ export default function OpportunityDetailScreen({ params }) {
         }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data.error || 'Failed to submit application');
+        let errMessage = data.error || 'Failed to submit application';
+        if (typeof errMessage === 'string' && errMessage.trim().startsWith('[')) {
+          try {
+            const parsed = JSON.parse(errMessage);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              errMessage = parsed.map((item) => item.message || String(item)).join(', ');
+            }
+          } catch {
+            // Keep original string if not valid JSON
+          }
+        }
+        throw new Error(errMessage);
       }
 
       setIsBooked(true);
@@ -452,28 +467,38 @@ export default function OpportunityDetailScreen({ params }) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="block">
                   <span className="block text-xs font-semibold text-[#004339] dark:text-[#ccede8] mb-1">
-                    {language === 'ar' ? 'الجامعة / University *' : 'University *'}
+                    {language === 'ar' ? 'الجامعة *' : 'University *'}
                   </span>
-                  <input
-                    type="text"
+                  <select
                     required
                     value={university}
                     onChange={(e) => setUniversity(e.target.value)}
                     className="w-full rounded-xl border border-[#99dcd2] dark:border-[#1e403a] bg-[#ccede8]/20 dark:bg-[#061a16] px-3.5 py-2 text-xs sm:text-sm text-[#00211c] dark:text-white focus:outline-none focus:border-[#00a78e]"
-                  />
+                  >
+                    {JORDANIAN_UNIVERSITIES.map((u) => (
+                      <option key={u.value} value={u.value}>
+                        {pick(u)}
+                      </option>
+                    ))}
+                  </select>
                 </label>
 
                 <label className="block">
                   <span className="block text-xs font-semibold text-[#004339] dark:text-[#ccede8] mb-1">
-                    {language === 'ar' ? 'السنة الدراسية / Academic Year *' : 'Academic Year *'}
+                    {language === 'ar' ? 'السنة الدراسية *' : 'Academic Year *'}
                   </span>
-                  <input
-                    type="text"
+                  <select
                     required
                     value={academicYear}
                     onChange={(e) => setAcademicYear(e.target.value)}
                     className="w-full rounded-xl border border-[#99dcd2] dark:border-[#1e403a] bg-[#ccede8]/20 dark:bg-[#061a16] px-3.5 py-2 text-xs sm:text-sm text-[#00211c] dark:text-white focus:outline-none focus:border-[#00a78e]"
-                  />
+                  >
+                    {ACADEMIC_YEARS.map((y) => (
+                      <option key={y.value} value={y.value}>
+                        {pick(y)}
+                      </option>
+                    ))}
+                  </select>
                 </label>
               </div>
 
@@ -492,10 +517,9 @@ export default function OpportunityDetailScreen({ params }) {
 
               <label className="block">
                 <span className="block text-xs font-semibold text-[#004339] dark:text-[#ccede8] mb-1">
-                  {language === 'ar' ? 'رسالة / هدف التدريب *' : 'Note / Training Purpose *'}
+                  {language === 'ar' ? 'رسالة / هدف التدريب (اختياري)' : 'Note / Training Purpose (Optional)'}
                 </span>
                 <textarea
-                  required
                   rows={3}
                   value={studentNote}
                   placeholder={language === 'ar'

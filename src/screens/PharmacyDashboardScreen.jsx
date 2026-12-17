@@ -88,8 +88,9 @@ export default function PharmacyDashboardScreen() {
               setOffers(transformedOffers);
             }
           } else {
-            // Not authenticated, redirect to login
-            router.push('/auth/login');
+            // Not authenticated or expired session: redirect to home page
+            router.replace('/');
+            return;
           }
         }
       } catch (err) {
