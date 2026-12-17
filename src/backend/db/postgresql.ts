@@ -96,6 +96,14 @@ export async function updateUser(id: string, userUpdates: Partial<UserEntity>): 
   );
 }
 
+export async function updateUserPassword(id: string, passwordHash: string): Promise<void> {
+  const pgPool = getPool();
+  await pgPool.query(
+    `UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2`,
+    [passwordHash, id]
+  );
+}
+
 // Pharmacy Details
 export async function findPharmacyByCoordinatorId(coordinatorId: string): Promise<PharmacyDetailsEntity | null> {
   const pgPool = getPool();

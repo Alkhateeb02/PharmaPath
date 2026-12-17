@@ -15,20 +15,25 @@ const LanguageContext = createContext({
 });
 
 export function LanguageProvider({ children }) {
-  const [language, setLanguageState] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const saved = window.localStorage.getItem(siteConfig.languageStorageKey);
-      if (saved === 'ar' || saved === 'en') return saved;
+  const [language, setLanguageState] = useState(siteConfig.defaultLanguage);
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem(siteConfig.languageStorageKey);
+    if (saved === 'ar' || saved === 'en') {
+      setLanguageState(saved);
     }
-    return siteConfig.defaultLanguage;
-  });
+    setHydrated(true);
+  }, []);
 
   useEffect(() => {
     i18n.changeLanguage(language);
     document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
     document.documentElement.lang = language;
-    window.localStorage.setItem(siteConfig.languageStorageKey, language);
-  }, [language]);
+    if (hydrated) {
+      window.localStorage.setItem(siteConfig.languageStorageKey, language);
+    }
+  }, [language, hydrated]);
 
   const setLanguage = useCallback((nextLang) => {
     const normalized = nextLang === 'en' ? 'en' : 'ar';

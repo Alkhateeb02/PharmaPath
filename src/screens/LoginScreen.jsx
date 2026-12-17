@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'motion/react';
-import { CheckCircle2, Sparkles, GraduationCap, Building2, ShieldCheck, HeartPulse } from 'lucide-react';
+import { CheckCircle2, Sparkles, GraduationCap, Building2, ShieldCheck, HeartPulse, Eye, EyeOff } from 'lucide-react';
 import InputField from '@/components/ui/InputField';
 import { setUserRegistered } from '@/data/studentDashboardData';
 import medicineIllustration from '@/imgs/undraw_medicine_hqqg.svg';
@@ -20,6 +20,17 @@ export default function LoginScreen() {
   const [errorMsg, setErrorMsg] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [forgotStep, setForgotStep] = useState('email');
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotOtp, setForgotOtp] = useState('');
+  const [forgotNewPassword, setForgotNewPassword] = useState('');
+  const [forgotConfirmPassword, setForgotConfirmPassword] = useState('');
+  const [showNewPass, setShowNewPass] = useState(false);
+  const [showConfirmPass, setShowConfirmPass] = useState(false);
+  const [forgotError, setForgotError] = useState('');
+  const [forgotSuccess, setForgotSuccess] = useState('');
+  const [forgotLoading, setForgotLoading] = useState(false);
 
   useEffect(() => {
     setSubmitted(false);
@@ -237,6 +248,28 @@ export default function LoginScreen() {
                   </div>
                 )}
 
+                {/* Forgot Password Link */}
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForgotOpen(true);
+                      setForgotStep('email');
+                      setForgotEmail(email || '');
+                      setForgotOtp('');
+                      setForgotNewPassword('');
+                      setForgotConfirmPassword('');
+                      setShowNewPass(false);
+                      setShowConfirmPass(false);
+                      setForgotError('');
+                      setForgotSuccess('');
+                    }}
+                    className="text-xs font-semibold text-[#00a78e] hover:text-[#008672] cursor-pointer"
+                  >
+                    {t('authPages.forgotPassword', { defaultValue: 'Forgot Password?' })}
+                  </button>
+                </div>
+
                 {/* Submit Button */}
                 <button
                   type="submit"
@@ -277,6 +310,219 @@ export default function LoginScreen() {
           </div>
         </div>
       </div>
+
+      {/* Forgot Password Modal */}
+      {forgotOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setForgotOpen(false);
+          }}
+        >
+          <div className="w-full max-w-md rounded-2xl border border-[#99dcd2] dark:border-[#1e403a] bg-white dark:bg-[#0b1e1b] p-6 shadow-xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-[#00211c] dark:text-white">
+                {t('authPages.forgotPasswordTitle', { defaultValue: 'Reset Password' })}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setForgotOpen(false)}
+                className="text-xs font-semibold text-[#4f6f69] hover:text-[#00211c] dark:text-[#99dcd2] cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {forgotError && (
+              <div className="rounded-xl bg-[#fde8eb] dark:bg-[#3d0009]/50 border border-[#f3b8c1] dark:border-[#7a0012] p-3 text-xs font-semibold text-[#a70019] dark:text-[#ff6b81]">
+                {forgotError}
+              </div>
+            )}
+
+            {forgotSuccess && (
+              <div className="rounded-xl bg-[#ccede8]/40 dark:bg-[#061a16] border border-[#99dcd2] dark:border-[#1e403a] p-3 text-xs font-semibold text-[#004339] dark:text-[#99dcd2]">
+                {forgotSuccess}
+              </div>
+            )}
+
+            {forgotStep === 'email' && (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setForgotError('');
+                  setForgotLoading(true);
+                  try {
+                    const res = await fetch('/api/auth/forgot-password', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ email: forgotEmail }),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) throw new Error(data.error || 'Email not found');
+                    setForgotStep('otp');
+                  } catch (err) {
+                    setForgotError(err.message);
+                  } finally {
+                    setForgotLoading(false);
+                  }
+                }}
+                className="space-y-3"
+              >
+                <p className="text-xs text-[#4f6f69] dark:text-[#99dcd2]">
+                  {t('authPages.forgotPasswordDesc')}
+                </p>
+                <input
+                  type="email"
+                  required
+                  dir="ltr"
+                  value={forgotEmail}
+                  onChange={(e) => setForgotEmail(e.target.value)}
+                  placeholder="name@example.com"
+                  className="w-full rounded-xl border border-[#99dcd2] dark:border-[#1e403a] bg-[#f6fbfa] dark:bg-[#061a16] px-3.5 py-2.5 text-sm text-[#00211c] dark:text-white focus:border-[#00a78e] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={forgotLoading}
+                  className="w-full rounded-xl bg-[#00a78e] hover:bg-[#008672] text-white py-2.5 text-xs font-bold cursor-pointer disabled:opacity-60"
+                >
+                  {forgotLoading ? t('authPages.sendingOtp') : t('authPages.sendOtpBtn')}
+                </button>
+              </form>
+            )}
+
+            {forgotStep === 'otp' && (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setForgotError('');
+                  setForgotLoading(true);
+                  try {
+                    const res = await fetch('/api/auth/verify-otp', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ email: forgotEmail, otp: forgotOtp }),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) throw new Error(data.error || 'Invalid OTP');
+                    setForgotStep('reset');
+                  } catch (err) {
+                    setForgotError(err.message);
+                  } finally {
+                    setForgotLoading(false);
+                  }
+                }}
+                className="space-y-3"
+              >
+                <p className="text-xs text-[#4f6f69] dark:text-[#99dcd2]">
+                  {t('authPages.enterOtpDesc')}
+                </p>
+                <input
+                  type="text"
+                  required
+                  dir="ltr"
+                  maxLength={6}
+                  value={forgotOtp}
+                  onChange={(e) => setForgotOtp(e.target.value)}
+                  placeholder={t('authPages.otpPlaceholder')}
+                  className="w-full rounded-xl border border-[#99dcd2] dark:border-[#1e403a] bg-[#f6fbfa] dark:bg-[#061a16] px-3.5 py-2.5 text-sm text-[#00211c] dark:text-white focus:border-[#00a78e] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={forgotLoading}
+                  className="w-full rounded-xl bg-[#00a78e] hover:bg-[#008672] text-white py-2.5 text-xs font-bold cursor-pointer disabled:opacity-60"
+                >
+                  {forgotLoading ? t('authPages.verifyingOtp') : t('authPages.verifyOtpBtn')}
+                </button>
+              </form>
+            )}
+
+            {forgotStep === 'reset' && (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setForgotError('');
+                  if (forgotNewPassword !== forgotConfirmPassword) {
+                    setForgotError(t('authPages.passwordsMismatch'));
+                    return;
+                  }
+                  setForgotLoading(true);
+                  try {
+                    const res = await fetch('/api/auth/reset-password', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        email: forgotEmail,
+                        otp: forgotOtp,
+                        newPassword: forgotNewPassword,
+                      }),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) throw new Error(data.error || 'Password reset failed');
+                    setForgotSuccess(t('authPages.passwordResetSuccess'));
+                    setTimeout(() => setForgotOpen(false), 1500);
+                  } catch (err) {
+                    setForgotError(err.message);
+                  } finally {
+                    setForgotLoading(false);
+                  }
+                }}
+                className="space-y-3"
+              >
+                <p className="text-xs text-[#4f6f69] dark:text-[#99dcd2]">
+                  {t('authPages.enterNewPassDesc')}
+                </p>
+                <div className="relative">
+                  <input
+                    type={showNewPass ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    dir="ltr"
+                    value={forgotNewPassword}
+                    onChange={(e) => setForgotNewPassword(e.target.value)}
+                    placeholder={t('authPages.newPasswordPlaceholder')}
+                    className="w-full rounded-xl border border-[#99dcd2] dark:border-[#1e403a] bg-[#f6fbfa] dark:bg-[#061a16] px-3.5 py-2.5 pe-10 text-sm text-[#00211c] dark:text-white focus:border-[#00a78e] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPass((p) => !p)}
+                    aria-label="Toggle new password visibility"
+                    className="absolute inset-y-0 end-3 flex items-center text-[#006455] dark:text-[#99dcd2] cursor-pointer"
+                  >
+                    {showNewPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+                <div className="relative">
+                  <input
+                    type={showConfirmPass ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    dir="ltr"
+                    value={forgotConfirmPassword}
+                    onChange={(e) => setForgotConfirmPassword(e.target.value)}
+                    placeholder={t('authPages.confirmNewPasswordPlaceholder')}
+                    className="w-full rounded-xl border border-[#99dcd2] dark:border-[#1e403a] bg-[#f6fbfa] dark:bg-[#061a16] px-3.5 py-2.5 pe-10 text-sm text-[#00211c] dark:text-white focus:border-[#00a78e] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPass((p) => !p)}
+                    aria-label="Toggle confirm password visibility"
+                    className="absolute inset-y-0 end-3 flex items-center text-[#006455] dark:text-[#99dcd2] cursor-pointer"
+                  >
+                    {showConfirmPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+                <button
+                  type="submit"
+                  disabled={forgotLoading}
+                  className="w-full rounded-xl bg-[#00a78e] hover:bg-[#008672] text-white py-2.5 text-xs font-bold cursor-pointer disabled:opacity-60"
+                >
+                  {forgotLoading ? t('authPages.resettingPassword') : t('authPages.resetPasswordBtn')}
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

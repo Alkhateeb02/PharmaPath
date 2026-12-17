@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence } from 'motion/react';
@@ -10,6 +11,7 @@ import { siteConfig } from '@/config/siteConfig';
 import { useLanguage } from '@/context/LanguageProvider';
 import ThemeToggle from '@/components/ui/ThemeToggle';
 import { useIsAuthenticated } from '@/hooks/useStudentData';
+import PharmaLogo4  from '@/imgs/PharmaLogo4.svg';
 
 export default function SiteHeader() {
   const { t } = useTranslation('common');
@@ -17,8 +19,57 @@ export default function SiteHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
+  const logoRef = useRef(null);
+  const heartbeatRef = useRef(null);
   const { isAuthenticated, userRole, loading } = useIsAuthenticated(pathname);
   const dashboardHref = userRole === 'coordinator' ? '/pharmacy-dashboard' : '/dashboard';
+
+  useEffect(() => {
+    const logo = logoRef.current;
+    if (!logo || typeof logo.animate !== 'function') return;
+
+    const focusAnim = logo.animate(
+      [
+        { filter: 'blur(14px)', transform: 'scale(1.15)', opacity: 0 },
+        { filter: 'blur(0px)', transform: 'scale(1)', opacity: 1 },
+      ],
+      {
+        duration: 900,
+        fill: 'forwards',
+        easing: 'ease-out',
+      }
+    );
+
+    return () => {
+      focusAnim.cancel();
+    };
+  }, []);
+
+  const handleLogoMouseEnter = () => {
+    const logo = logoRef.current;
+    if (!logo || typeof logo.animate !== 'function') return;
+    heartbeatRef.current?.cancel();
+    heartbeatRef.current = logo.animate(
+      [
+        { transform: 'scale(1)', offset: 0 },
+        { transform: 'scale(1.12)', offset: 0.14 }, // "Lub"
+        { transform: 'scale(1)', offset: 0.28 },
+        { transform: 'scale(1.08)', offset: 0.42 }, // "Dub"
+        { transform: 'scale(1)', offset: 0.7 },
+        { transform: 'scale(1)', offset: 1 }, // Resting pause
+      ],
+      {
+        duration: 1300,
+        iterations: Infinity,
+        easing: 'ease-in-out',
+      }
+    );
+  };
+
+  const handleLogoMouseLeave = () => {
+    heartbeatRef.current?.cancel();
+    heartbeatRef.current = null;
+  };
 
   const isActive = (href) =>
     href === '/' ? pathname === '/' : pathname && pathname.startsWith(href);
@@ -51,18 +102,21 @@ export default function SiteHeader() {
       className="sticky top-0 z-40 bg-white/90 dark:bg-[#061a16]/90 backdrop-blur-xl border-b border-[#99dcd2]/70 dark:border-[#1e403a] transition-colors"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 flex items-center justify-between gap-4">
-        <Link href="/" className="flex items-center gap-3 group">
-          <span className="w-9 h-9 rounded-2xl bg-[#00a78e] text-white font-display font-bold text-base flex items-center justify-center tracking-tight group-hover:bg-[#006455] transition-colors shadow-xs">
-            P
-          </span>
-          <div className="flex flex-col">
-            <span className="font-display font-bold text-lg leading-none text-[#00211c] dark:text-white tracking-tight">
-              {siteConfig.brandName}
-            </span>
-            <span className="text-[10px] font-medium text-[#006455] dark:text-[#99dcd2] mt-0.5">
-              {language === 'ar' ? 'التدريب الصيدلاني' : 'Pharmacy Practice'}
-            </span>
-          </div>
+        <Link
+          href="/"
+          aria-label={siteConfig.brandName}
+          onMouseEnter={handleLogoMouseEnter}
+          onMouseLeave={handleLogoMouseLeave}
+          className="flex items-center shrink-0"
+        >
+          <Image
+            id="pharma-logo"
+            ref={logoRef}
+            src={PharmaLogo4}
+            alt={siteConfig.brandName}
+            priority
+            className="h-10 sm:h-12 w-auto object-contain"
+          />
         </Link>
 
         <nav
