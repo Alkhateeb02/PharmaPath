@@ -81,12 +81,29 @@ export default function AssistantChatPanel({ variant = 'widget', onClose }) {
     setIsLoading(true);
 
     try {
-      const response = await fetch('/api/assistant', {
+      const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: trimmed, language: lang }),
+        credentials: 'include',
+        body: JSON.stringify({
+          message: trimmed,
+          reference_context:
+            lang === 'en'
+              ? 'Preferred response language: English'
+              : 'Preferred response language: Arabic',
+        }),
       });
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
+      if (response.status === 429) {
+        throw new Error(
+          lang === 'en'
+            ? "You've reached the message limit. Please wait a moment before trying again."
+            : 'وصلت للحد المسموح من الرسائل، يرجى الانتظار قليلاً قبل المحاولة مرة أخرى.'
+        );
+      }
+      if (!response.ok) {
+        throw new Error(data.error || data.detail || 'Chatbot request failed');
+      }
       counterRef.current += 1;
       setChatMessages((prev) => [
         ...prev,
@@ -97,7 +114,7 @@ export default function AssistantChatPanel({ variant = 'widget', onClose }) {
           references: data.references || [],
         },
       ]);
-    } catch {
+    } catch (err) {
       counterRef.current += 1;
       setChatMessages((prev) => [
         ...prev,
@@ -105,9 +122,10 @@ export default function AssistantChatPanel({ variant = 'widget', onClose }) {
           id: `e-${counterRef.current}`,
           role: 'assistant',
           content:
-            lang === 'en'
+            err?.message ||
+            (lang === 'en'
               ? 'Unable to reach the educational assistant right now.'
-              : 'تعذر الاتصال بالمساعد التعليمي حالياً.',
+              : 'تعذر الاتصال بالمساعد التعليمي حالياً.'),
           references: [],
         },
       ]);
@@ -299,11 +317,22 @@ export default function AssistantChatPanel({ variant = 'widget', onClose }) {
         <input
           ref={inputRef}
           type="text"
+          maxLength={500}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder={t('assistantPage.inputPlaceholder')}
           className="flex-1 min-w-0 rounded-xl border border-[#99dcd2] dark:border-[#1e403a] bg-[#f6fbfa] dark:bg-[#061a16] px-3 py-2 text-xs sm:text-sm text-[#00211c] dark:text-white placeholder:text-[#004339]/55 dark:placeholder:text-[#99dcd2]/50 focus:border-[#a70019] focus:bg-white dark:focus:bg-[#061a16] focus:outline-none"
         />
+        <span
+          className={`text-[10px] font-medium tabular-nums shrink-0 ${
+            input.length >= 450
+              ? 'text-[#a70019] dark:text-[#ff6b81]'
+              : 'text-[#4f6f69] dark:text-[#8fb8b0]'
+          }`}
+          dir="ltr"
+        >
+          {input.length}/500
+        </span>
         <button
           type="submit"
           disabled={isLoading || !input.trim()}

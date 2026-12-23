@@ -45,6 +45,10 @@ Create `.env.local` in the project root with your database and auth configuratio
 ```env
 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/pharmapath
 JWT_SECRET=your-secret-key
+GEMINI_API_KEY=your_gemini_api_key_here
+GEMINI_MODEL=gemini-2.5-flash
+ALLOWED_ORIGINS=http://localhost:3000
+NEXT_PUBLIC_CHATBOT_API_URL=http://localhost:8000
 ```
 
 ## Database Setup
@@ -64,6 +68,14 @@ npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000) in your browser.
+
+## Running the FastAPI Chatbot Service
+
+```bash
+cd chatbot
+pip install -r requirements.txt
+uvicorn main:app --reload --port 8000
+```
 
 ## Type-Checking & Build
 
