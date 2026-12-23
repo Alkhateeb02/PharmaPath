@@ -32,10 +32,27 @@ services:
       NEXT_TELEMETRY_DISABLED: 1
       DATABASE_URL: postgresql://postgres:ayhamT05@db:5432/Ppath-test
       JWT_SECRET: dev-secret-change-in-production
+      AI_SERVICE_URL: http://pharmapath-ai:8000
       PORT: 3000
     depends_on:
       db:
         condition: service_started
+      pharmapath-ai:
+        condition: service_started
+    restart: unless-stopped
+
+  pharmapath-ai:
+    build:
+      context: ./chatbot
+      dockerfile: Dockerfile
+    container_name: pharmapath-ai
+    expose:
+      - "8000"
+    env_file:
+      - .env
+    environment:
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      ALLOWED_ORIGINS: http://pharmapath-app:3000,http://localhost:3000
     restart: unless-stopped
 
 volumes:
